@@ -17,10 +17,10 @@ module.exports = {
   port: Number(process.env.PORT) || 3000,
   databaseUrl: process.env.DATABASE_URL,
   databaseSsl: process.env.DATABASE_SSL === 'true',
+  databasePoolMax: Math.max(2, Math.min(20, Math.trunc(Number(process.env.DATABASE_POOL_MAX) || 5))),
   jwtSecret,
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   // Render routes traffic to 0.0.0.0; local development remains on localhost.
   host: process.env.HOST || (isProd ? '0.0.0.0' : '127.0.0.1'),
-  baseUrl: process.env.BASE_URL || '',
+  baseUrl: (process.env.BASE_URL || '').replace(/\/+$/, ''),
   demo: process.env.SEED_DEMO === 'true' && !isProd,
 };

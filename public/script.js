@@ -5,8 +5,11 @@ import {openAuth,dashboard,bindDashboard,accountAction} from './account.js';
 
 import {toggleFavorite, favoriteCount, hasFavorite, syncFavorites, FAVORITES_KEY} from './favorites.js';
 
-let routeTicket=0;
-function renderHeader(){ $('#header').innerHTML=header(); const current=(location.hash.slice(1)||'/').split('?')[0]; document.querySelectorAll('.desktop-nav a,.favorites-link').forEach(a=>{const active=a.getAttribute('href')==='#'+current;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');}); }
+let routeTicket=0, ready=false, initializing=false, notificationTimer, loadError;
+function renderHeader(){ $('#header').innerHTML=header(); const current=(location.hash.slice(1)||'/').split('?')[0]; document.querySelectorAll('.desktop-nav a,.mobile-menu a,.favorites-link').forEach(a=>{const active=a.getAttribute('href')==='#'+current;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');}); }
+function connectionError(){
+  $('#main').innerHTML=`<div class="container section" role="alert">${empty('Не удалось подключиться',loadError?.message||'Попробуйте подключиться ещё раз.','<div class="row error-actions"><button class="btn" data-action="retry">Повторить подключение</button><a class="btn secondary" href="#/faq">Вопросы и ответы</a></div>')}</div>`;
+}
 async function refreshData(){
   const [services,categories,reviews]=await Promise.all([api('/services'),api('/categories'),api('/reviews/latest')]);
   state.services=services;state.categories=categories;state.reviews=reviews;
@@ -30,6 +33,7 @@ function bindCatalog(params){
 async function route(){
   const ticket=++routeTicket;const [path,query='']=(location.hash.slice(1)||'/').split('?');const params=new URLSearchParams(query);
   closeDialog();$('#main').innerHTML='<div class="container loading"><span class="spinner"></span><p>Загружаем…</p></div>';
+  if(!ready&&!['/about','/terms','/privacy','/how','/faq'].includes(path)){if(!initializing)connectionError();renderHeader();return;}
   try{
     let html;
     if(path==='/services'||path==='/catalog')html=catalog(params);
@@ -42,11 +46,12 @@ async function route(){
     else if(path==='/')html=home();
     else html=`<div class="container section">${empty('Такой страницы нет','Вернитесь в каталог — там найдётся что-то подходящее.','<a class="btn" href="#/services">Открыть каталог</a>')}</div>`;
     if(ticket!==routeTicket)return;$('#main').innerHTML=html;
-    document.title=(path==='/services'?'Услуги':path==='/favorites'?'Избранное':path==='/account'?'Личный кабинет':'Дома становится легче')+' — CleanLink';
+    const titles={'/':'Дома становится легче','/services':'Услуги','/catalog':'Услуги','/favorites':'Избранное','/account':'Личный кабинет','/about':'О площадке','/how':'Как это работает','/faq':'Вопросы и ответы','/terms':'Условия заказа','/privacy':'Данные и конфиденциальность'};
+    document.title=(titles[path]||(/^\/services\/\d+$/.test(path)?'Услуга':'Страница не найдена'))+' — gulka';
     if(path==='/services'||path==='/catalog')bindCatalog(params);
     if(path==='/account')bindDashboard();
     const quick=$('#quick-search');if(quick)quick.onsubmit=e=>{e.preventDefault();location.hash='/services?'+new URLSearchParams(new FormData(quick));};
-    window.scrollTo({top:0,behavior:'instant'});renderHeader();
+    window.scrollTo({top:0,behavior:'instant'});renderHeader();$('#main').focus({preventScroll:true});
   }catch(error){if(ticket!==routeTicket)return;$('#main').innerHTML=`<div class="container section">${empty(error.status===404?'Услуга не найдена':'Не удалось загрузить страницу',error.message,'<button class="btn" data-action="retry">Попробовать снова</button>')}</div>`;}
 }
 document.addEventListener('click',async event=>{
@@ -58,8 +63,8 @@ document.addEventListener('click',async event=>{
     if(d.action==='register'){openAuth(true);return;}
     if(d.action==='join'){if(state.user){location.hash='/account';toast(state.user.role==='user'?'Для работы клинером зарегистрируйте отдельный профиль исполнителя.':'Управляйте услугами в своём кабинете.');}else openAuth(true,true);return;}
     if(d.action==='book'){await openBooking(Number(d.id));return;}
-    if(d.action==='menu'){const menu=$('#mobile-menu');menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden));return;}
-    if(d.action==='retry'){await refreshData();await route();return;}
+    if(d.action==='menu'){const menu=$('#mobile-menu');menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden));button.setAttribute('aria-label',menu.hidden?'Открыть меню':'Закрыть меню');return;}
+    if(d.action==='retry'){button.disabled=true;await init();return;}
     if(d.action==='notifications'){
       state.notifications=await api('/notifications');
       dialog('Что нового', 'Обновления по вашим заказам',state.notifications.length?state.notifications.map(n=>`<div class="notification ${n.isRead?'':'unread'}">${esc(n.message)}<time>${new Date(n.createdAt).toLocaleString('ru-RU',{timeZone:'Asia/Almaty'})}</time></div>`).join(''):empty('Пока без новостей','Подтверждения и изменения заказов появятся здесь.'));
@@ -69,6 +74,7 @@ document.addEventListener('click',async event=>{
   }catch(error){toast(error.message,true);}
 });
 $('#dialog').addEventListener('click',event=>{if(event.target===$('#dialog')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeDialog();}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){const menu=$('#mobile-menu');if(menu&&!menu.hidden){menu.hidden=true;const button=$('[data-action="menu"]');button.setAttribute('aria-expanded','false');button.setAttribute('aria-label','Открыть меню');button.focus();}}});
 function updateFavoriteUI(){
   document.querySelectorAll('[data-action="favorite"]').forEach(button=>{const active=hasFavorite(Number(button.dataset.id));button.classList.toggle('is-favorite',active);button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',active?'Удалить из избранного':'Добавить в избранное');button.title=active?'Удалить из избранного':'Добавить в избранное';});
   document.querySelectorAll('.favorite-count').forEach(el=>{el.textContent=favoriteCount();el.hidden=!favoriteCount();});
@@ -81,12 +87,15 @@ window.addEventListener('user-changed',async()=>{renderHeader();try{if(state.use
 window.addEventListener('refresh-page',async()=>{try{await refreshData();await route();}catch(error){toast(error.message,true);}});
 async function notifications(){if(!state.user||document.hidden)return;try{state.notifications=await api('/notifications');renderHeader();}catch(error){if(error.status===401){state.user=null;state.csrf='';renderHeader();}}}
 async function init(){
+  if(initializing)return;initializing=true;
   renderHeader();$('#footer').innerHTML=footer();
   try{
     state.settings=await api('/config');
     if(state.settings.demo){const banner=$('#demo-banner');banner.hidden=false;banner.className='demo-banner';banner.textContent='Демонстрационный режим · В каталоге есть учебные услуги и отзывы.';}
-    try{const session=await api('/auth/me');state.user=session.user;state.csrf=session.csrf;}catch(error){if(error.status!==401)throw error;}
-    await refreshData();await notifications();await route();setInterval(notifications,30000);
-  }catch(error){$('#main').innerHTML=`<div class="container section">${empty('Не удалось подключиться',error.message,'<button class="btn" data-action="retry">Повторить</button>')}</div>`;}
+    try{const session=await api('/auth/me');state.user=session.user;state.csrf=session.csrf;}catch(error){if(error.status!==401)throw error;state.user=null;state.csrf='';}
+    await refreshData();ready=true;loadError=null;await notifications();await route();
+    if(!notificationTimer)notificationTimer=setInterval(notifications,30000);
+  }catch(error){ready=false;loadError=error;const path=(location.hash.slice(1)||'/').split('?')[0];if(['/about','/terms','/privacy','/how','/faq'].includes(path))await route();else connectionError();}
+  finally{initializing=false;}
 }
 init();

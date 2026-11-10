@@ -1,8 +1,8 @@
 {
-  "name": "cleanlink-backend",
+  "name": "gulka",
   "version": "1.0.0",
-  "description": "CleanLink — backend API (Express + PostgreSQL + JWT) и фронтенд",
-  "main": "src/server.js",
+  "description": "gulka — площадка поиска и бронирования уборки (Express + PostgreSQL)",
+  "main": "src/app.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
@@ -10,12 +10,16 @@
     "db:upgrade": "node src/scripts/upgrade.js",
     "db:reset": "node src/scripts/init-db.js --reset",
     "test": "node test/regression.js",
-    "test:smoke": "node test/regression.js"
+    "test:smoke": "node test/regression.js",
+    "check": "node scripts/check.js",
+    "test:deployment": "node test/deployment.js",
+    "test:favorites": "node test/favorites.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": "22.x"
   },
   "dependencies": {
+    "@vercel/functions": "^3.11.1",
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",

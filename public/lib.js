@@ -25,8 +25,12 @@ const paths = {
 export const icon = (name,extra='') => `<svg class="icon ${extra}" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]||paths.sparkles}"/></svg>`;
 export async function api(path, options={}) {
   const headers = { ...(options.body?{'Content-Type':'application/json'}:{}), ...(state.csrf?{'X-CSRF-Token':state.csrf}:{}), ...options.headers };
-  const response = await fetch('/api'+path,{...options,headers,credentials:'same-origin',body:options.body?JSON.stringify(options.body):undefined});
-  const data = await response.json().catch(()=>({error:'Сервер вернул некорректный ответ'}));
+  let response;
+  try { response = await fetch('/api'+path,{...options,headers,credentials:'same-origin',body:options.body?JSON.stringify(options.body):undefined}); }
+  catch { throw new Error('Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте снова.'); }
+  let data;
+  try { data = await response.json(); }
+  catch { const error=new Error('Сервис временно недоступен. Попробуйте ещё раз через некоторое время.');error.status=response.status;throw error; }
   if(!response.ok){ const error=new Error(data.error||'Не удалось выполнить запрос');error.status=response.status;throw error; }
   return data;
 }

@@ -37,7 +37,14 @@ const authRequired = wrap(async (req, _res, next) => {
 
 // Необязательная: если токен есть — подставляем req.user
 const authOptional = wrap(async (req, _res, next) => {
-  req.user = await loadUser(req);
+  try {
+    req.user = await loadUser(req);
+  } catch (error) {
+    // Просроченная сессия не закрывает публичный каталог для посетителя.
+    // Ошибки БД и проверки CSRF по-прежнему передаются обработчику ошибок.
+    if (!(error instanceof HttpError) || error.status !== 401) throw error;
+    req.user = null;
+  }
   next();
 });
 

@@ -5,6 +5,7 @@ const path=require('node:path');
 require('dotenv').config({path:path.join(__dirname,'../.env')});
 const {Pool}=require('pg');
 const bcrypt=require('bcryptjs');
+const jwt=require('jsonwebtoken');
 const schema='cleanlink_test_'+Date.now();
 const adminPool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==='true'?{rejectUnauthorized:false}:undefined});
 let server,db,base,checks=0;
@@ -34,6 +35,12 @@ async function main(){
   const admin=await login('admin@test.local'),master=await login('master@test.local'),other=await login('other@test.local'),client=await login('client@test.local');
   await check('PostgreSQL health',async()=>assert.equal((await call('GET','/health')).data.db,'up'));
   await check('Public service excludes account secrets',async()=>{const r=await call('GET','/services/'+serviceId);assert.equal(r.status,200);assert(!/password|email|token_version|clientPhone/i.test(JSON.stringify(r.data)));});
+  const expiredToken=jwt.sign({sub:users.client,ver:0},require('../src/config').jwtSecret,{expiresIn:-1});
+  for(const [label,token] of [['expired',expiredToken],['invalid','not-a-jwt']]){
+    const stale={cookie:'cleanlink_session='+token,csrf:''};
+    await check('Public service accepts '+label+' session as guest',async()=>{const r=await call('GET','/services/'+serviceId,null,stale);assert.equal(r.status,200);assert.equal(r.data.canReview,false);});
+    await check('Protected profile rejects '+label+' session',async()=>assert.equal((await call('GET','/auth/me',null,stale)).status,401));
+  }
   await check('Category and city filters',async()=>assert.equal((await call('GET','/services?category=office')).data.length,0));
   await check('SQL injection is treated as search text',async()=>assert.equal((await call('GET',"/services?search="+encodeURIComponent("' OR 1=1 --"))).data.length,0));
   await check('Unknown service returns 404',async()=>assert.equal((await call('GET','/services/999999')).status,404));

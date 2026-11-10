@@ -6,7 +6,8 @@ const config = require('./config');
 const { HttpError } = require('./utils');
 
 const app = express();
-app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
+// Vercel and Render terminate HTTPS at their ingress proxy.
+app.set('trust proxy', config.isProd || process.env.TRUST_PROXY === 'true' ? 1 : false);
 app.use(helmet({ contentSecurityPolicy: { directives: {
   defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
   imgSrc: ["'self'", 'data:'], fontSrc: ["'self'"], connectSrc: ["'self'"],
@@ -49,6 +50,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // Единый обработчик ошибок
 app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Некорректный JSON' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Запрос слишком большой' });
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
   console.error(err);
   res.status(500).json({ error: 'Внутренняя ошибка сервера' });
