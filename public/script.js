@@ -47,7 +47,7 @@ async function route(){
     else html=`<div class="container section">${empty('Такой страницы нет','Вернитесь в каталог — там найдётся что-то подходящее.','<a class="btn" href="#/services">Открыть каталог</a>')}</div>`;
     if(ticket!==routeTicket)return;$('#main').innerHTML=html;
     const titles={'/':'Дома становится легче','/services':'Услуги','/catalog':'Услуги','/favorites':'Избранное','/account':'Личный кабинет','/about':'О площадке','/how':'Как это работает','/faq':'Вопросы и ответы','/terms':'Условия заказа','/privacy':'Данные и конфиденциальность'};
-    document.title=(titles[path]||(/^\/services\/\d+$/.test(path)?'Услуга':'Страница не найдена'))+' — gulka';
+    document.title=(titles[path]||(/^\/services\/\d+$/.test(path)?'Услуга':'Страница не найдена'))+' — CleanLink';
     if(path==='/services'||path==='/catalog')bindCatalog(params);
     if(path==='/account')bindDashboard();
     const quick=$('#quick-search');if(quick)quick.onsubmit=e=>{e.preventDefault();location.hash='/services?'+new URLSearchParams(new FormData(quick));};

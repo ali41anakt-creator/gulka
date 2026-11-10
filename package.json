@@ -1,7 +1,7 @@
 {
   "name": "gulka",
   "version": "1.0.0",
-  "description": "gulka — площадка поиска и бронирования уборки (Express + PostgreSQL)",
+  "description": "CleanLink — площадка поиска и бронирования уборки (Express + PostgreSQL)",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/server.js",

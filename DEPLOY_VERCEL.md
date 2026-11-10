@@ -1,4 +1,4 @@
-# Деплой gulka на Vercel
+# Деплой CleanLink на Vercel
 
 Эта инструкция подготавливает публикацию из [ali41anakt-creator/gulka](https://github.com/ali41anakt-creator/gulka). Сам деплой выполняется в вашем аккаунте Vercel. Данные пользователей хранятся в отдельной PostgreSQL.
 

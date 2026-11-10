@@ -1,4 +1,4 @@
-/* gulka Blue — shared visual theme for the application. */
+/* CleanLink Blue — shared visual theme for the application. */
 .error-actions { justify-content:center; flex-wrap:wrap; margin-top:22px; }
 .mobile-menu a[aria-current="page"] { color:var(--green); font-weight:650; }
 @media (prefers-reduced-motion:reduce) {
