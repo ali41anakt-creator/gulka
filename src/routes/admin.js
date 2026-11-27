@@ -32,10 +32,19 @@ router.patch('/users/:id/role', wrap(async (req, res) => {
   const role = str(req.body.role, { min: 1, max: 10, field: 'Роль' });
   if (!['user', 'master', 'admin'].includes(role)) throw new HttpError(400, 'Неизвестная роль');
   if (uid === req.user.id) throw new HttpError(400, 'Нельзя менять собственную роль');
-  const active = await db.query("SELECT 1 FROM bookings WHERE (master_id=$1 OR user_id=$1) AND status IN ('pending','confirmed') LIMIT 1", [uid]);
-  if (active.rowCount) throw new HttpError(409, 'Сначала завершите активные заказы пользователя');
-  const r = await db.query("UPDATE users SET role=$1,token_version=token_version+1,verification_status=CASE WHEN $1='master' THEN 'pending' ELSE 'not_required' END WHERE id=$2 RETURNING id", [role, uid]);
-  if (!r.rowCount) throw new HttpError(404, 'Пользователь не найден');
+  await db.transaction(async client => {
+    const { rows: [user] } = await client.query('SELECT role FROM users WHERE id=$1 FOR UPDATE', [uid]);
+    if (!user) throw new HttpError(404, 'Пользователь не найден');
+    const active = await client.query("SELECT 1 FROM bookings WHERE (master_id=$1 OR user_id=$1) AND status IN ('pending','confirmed') LIMIT 1", [uid]);
+    if (active.rowCount) throw new HttpError(409, 'Сначала завершите активные заказы пользователя');
+    if (user.role === 'master' && role !== 'master'
+      && (await client.query("SELECT to_regclass('wallet_topups') AS wallet")).rows[0].wallet) {
+      const funds = await client.query(`SELECT 1 FROM cleaner_wallets WHERE master_id=$1 AND balance_minor>0
+        UNION ALL SELECT 1 FROM wallet_topups WHERE master_id=$1 AND status='pending' LIMIT 1`, [uid]);
+      if (funds.rowCount) throw new HttpError(409, 'У исполнителя есть остаток на балансе или пополнение в обработке');
+    }
+    await client.query("UPDATE users SET role=$1,token_version=token_version+1,verification_status=CASE WHEN $1='master' THEN 'pending' ELSE 'not_required' END WHERE id=$2", [role, uid]);
+  });
   res.json({ ok: true });
 }));
 
@@ -54,7 +63,12 @@ router.delete('/users/:id', wrap(async (req, res) => {
   if (uid === req.user.id) throw new HttpError(400, 'Нельзя удалить самого себя');
   const history = await db.query('SELECT 1 FROM bookings WHERE user_id=$1 OR master_id=$1 LIMIT 1', [uid]);
   if (history.rowCount) throw new HttpError(409, 'Удаление недоступно: у пользователя есть история заказов');
-  const r = await db.query('DELETE FROM users WHERE id=$1 RETURNING id', [uid]);
+  const r = await db.query('DELETE FROM users WHERE id=$1 RETURNING id', [uid]).catch(error => {
+    if (error.code === '23503' && ['wallet_topups', 'cleaner_wallets'].includes(error.table)) {
+      throw new HttpError(409, 'Удаление недоступно: у пользователя есть история баланса клинера');
+    }
+    throw error;
+  });
   if (!r.rowCount) throw new HttpError(404, 'Пользователь не найден');
   res.json({ ok: true });
 }));

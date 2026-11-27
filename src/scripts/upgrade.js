@@ -6,6 +6,7 @@ async function main() {
   try {
     await client.query('BEGIN');
     await client.query(fs.readFileSync(path.join(__dirname, '../../db/upgrade-v2.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '../../db/upgrade-wallet.sql'), 'utf8'));
     await client.query('COMMIT');
     console.log('CleanLink: дополнительные поля добавлены. Существующие записи сохранены.');
   } catch (error) { await client.query('ROLLBACK'); console.error('Миграция отменена:', error.code || error.message); process.exitCode = 1; }

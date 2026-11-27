@@ -22,7 +22,9 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
-app.get('/api/config', (_req, res) => res.json({ demo: config.demo, extras: require('./pricing').EXTRAS, timezone: 'Asia/Almaty' }));
+app.get('/api/config', (_req, res) => res.json({
+  demo: config.demo, extras: require('./pricing').EXTRAS, timezone: 'Asia/Almaty', wallet: config.walletEnabled,
+}));
 
 app.get('/api/health', async (_req, res) => {
   try { await require('./db').query('SELECT 1'); res.json({ status: 'ok', db: 'up' }); }
@@ -40,6 +42,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/categories', require('./routes/categories'));
 app.use('/api/services', require('./routes/services'));
 app.use('/api/bookings', require('./routes/booking-flow'));
+app.use('/api/wallet', require('./routes/wallet'));
 app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/admin'));

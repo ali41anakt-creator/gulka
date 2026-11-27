@@ -47,7 +47,7 @@ async function main() {
   try {
     await client.query('BEGIN');
     if (reset) {
-      await client.query('DROP TABLE IF EXISTS reviews, bookings, services, categories, users CASCADE');
+      await client.query('DROP TABLE IF EXISTS wallet_entries, wallet_topups, cleaner_wallets, booking_events, notifications, reviews, bookings, services, categories, users CASCADE');
       console.log('Старые таблицы удалены');
     }
     await client.query(fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'schema.sql'), 'utf8'));
@@ -150,6 +150,7 @@ async function main() {
     }
 
     await client.query(fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'upgrade-v2.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'upgrade-wallet.sql'), 'utf8'));
     await client.query('COMMIT');
     console.log('Готово ✔');
   } catch (e) {

@@ -21,7 +21,23 @@ if (process.env.VERCEL === '1') {
 
 pool.on('error', (err) => console.error('[pg] неожиданная ошибка пула:', err.message));
 
+async function transaction(work) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   pool,
+  transaction,
   query: (text, params) => pool.query(text, params),
 };

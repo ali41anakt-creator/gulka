@@ -12,6 +12,15 @@ if (!jwtSecret || jwtSecret.startsWith('change_me')) {
   console.warn('[warn] JWT_SECRET не задан — использован временный (токены сбросятся при перезапуске)');
 }
 
+const baseUrl = (process.env.BASE_URL || '').replace(/\/+$/, '');
+const merchantId = process.env.FREEDOM_PAY_MERCHANT_ID?.trim();
+const paymentSecret = process.env.FREEDOM_PAY_SECRET?.trim();
+const paymentTestMode = process.env.FREEDOM_PAY_TEST_MODE === 'true';
+const validPaymentOrigin = /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(baseUrl)
+  || (!isProd && /^http:\/\/127\.0\.0\.1:\d+$/.test(baseUrl) && paymentTestMode);
+const hasWalletProvider = /^\d+$/.test(merchantId || '') && Boolean(paymentSecret) && validPaymentOrigin
+  && !(paymentTestMode && process.env.VERCEL_ENV === 'production');
+
 module.exports = {
   isProd,
   port: Number(process.env.PORT) || 3000,
@@ -21,6 +30,8 @@ module.exports = {
   jwtSecret,
   // Render routes traffic to 0.0.0.0; local development remains on localhost.
   host: process.env.HOST || (isProd ? '0.0.0.0' : '127.0.0.1'),
-  baseUrl: (process.env.BASE_URL || '').replace(/\/+$/, ''),
+  baseUrl,
+  walletEnabled: process.env.CLEANLINK_WALLET_ENABLED === 'true' && hasWalletProvider,
+  freedomPay: { merchantId, paymentSecret, testMode: paymentTestMode, configured: hasWalletProvider },
   demo: process.env.SEED_DEMO === 'true' && !isProd,
 };

@@ -3,6 +3,8 @@ const db = require('../db');
 const { HttpError, wrap, str, id } = require('../utils');
 const { authRequired, requireRole } = require('../middleware/auth');
 const { quote, availableSlots } = require('../pricing');
+const { walletEnabled } = require('../config');
+const { commissionFor, recordEntry } = require('../wallet');
 
 const SELECT = `SELECT b.id,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
   b.duration_minutes AS "durationMinutes",b.payment_method AS "paymentMethod",b.payment_status AS "paymentStatus",
@@ -12,12 +14,6 @@ const SELECT = `SELECT b.id,b.status,b.scheduled_at AS "scheduledAt",b.address,b
   EXISTS(SELECT 1 FROM reviews r WHERE r.service_id=b.service_id AND r.user_id=b.user_id) AS "hasReview"
   FROM bookings b JOIN services s ON s.id=b.service_id JOIN users u ON u.id=b.user_id LEFT JOIN users m ON m.id=b.master_id`;
 
-async function transact(fn) {
-  const client = await db.pool.connect();
-  try { await client.query('BEGIN'); const result = await fn(client); await client.query('COMMIT'); return result; }
-  catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
-}
 async function notification(client, userId, bookingId, type, message) {
   if (userId) await client.query('INSERT INTO notifications(user_id,booking_id,type,message) VALUES($1,$2,$3,$4)', [userId,bookingId,type,message.slice(0,300)]);
 }
@@ -30,7 +26,7 @@ router.post('/', authRequired, requireRole('user'), wrap(async (req,res) => {
   const when = new Date(req.body.scheduledAt);
   if (Number.isNaN(+when)) throw new HttpError(400,'Некорректная дата');
   const day = new Date(+when + 5 * 3600000).toISOString().slice(0,10);
-  const booking = await transact(async client => {
+  const booking = await db.transaction(async client => {
     const { rows } = await client.query(`SELECT s.* FROM services s JOIN users u ON u.id=s.master_id
       WHERE s.id=$1 AND s.is_active AND u.verification_status='verified' FOR SHARE OF s,u`, [serviceId]);
     const s = rows[0];
@@ -55,11 +51,24 @@ router.get('/my',authRequired,requireRole('user'),wrap(async(req,res)=>{
   res.json((await db.query(`${SELECT} WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.id])).rows);
 }));
 router.get('/incoming',authRequired,requireRole('master','admin'),wrap(async(req,res)=>{
-  res.json((await db.query(`${SELECT} ${req.user.role==='admin'?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC`,req.user.role==='admin'?[]:[req.user.id])).rows);
+  const admin=req.user.role==='admin';
+  const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC`,admin?[]:[req.user.id]);
+  if (walletEnabled) {
+    for (const booking of rows) {
+      if (booking.status === 'pending' && booking.masterId) booking.commissionMinor = commissionFor(booking.price);
+      if (!admin && ['pending', 'cancelled'].includes(booking.status)) {
+        booking.address = null;
+        booking.clientName = null;
+        booking.clientPhone = null;
+        booking.comment = '';
+      }
+    }
+  }
+  res.json(rows);
 }));
 router.patch('/:id/status',authRequired,wrap(async(req,res)=>{
   const bid=id(req.params.id), next=req.body.status;
-  await transact(async client=>{
+  await db.transaction(async client=>{
     const {rows}=await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE',[bid]);
     const b=rows[0];
     if(!b) throw new HttpError(404,'Заказ не найден');
@@ -70,6 +79,19 @@ router.patch('/:id/status',authRequired,wrap(async(req,res)=>{
     if(!allowed[b.status]?.includes(next)) throw new HttpError(400,'Такой переход статуса недоступен');
     if(owner&&+new Date(b.scheduled_at)-Date.now()<3*3600000) throw new HttpError(400,'До уборки меньше трёх часов. Обратитесь к исполнителю для отмены.');
     if(next==='completed'&&Date.now()<+new Date(b.scheduled_at)+b.duration_minutes*60000) throw new HttpError(400,'Завершить заказ можно после окончания запланированной уборки');
+    if (walletEnabled && next === 'confirmed') {
+      if (!b.master_id) throw new HttpError(409, 'У заказа нет исполнителя');
+      const { rows: [master] } = await client.query(`SELECT id FROM users
+        WHERE id=$1 AND role='master' AND verification_status='verified' FOR SHARE`, [b.master_id]);
+      if (!master) throw new HttpError(409, 'Исполнитель должен пройти проверку');
+      const amount = commissionFor(b.price);
+      if (amount) {
+        await recordEntry(client, { masterId: b.master_id, amount: -amount, kind: 'commission', bookingId: bid });
+        await client.query('UPDATE bookings SET commission_minor=$1 WHERE id=$2', [amount, bid]);
+      }
+    } else if (next === 'cancelled' && b.commission_minor > 0) {
+      await recordEntry(client, { masterId: b.master_id, amount: b.commission_minor, kind: 'commission_refund', bookingId: bid });
+    }
     await client.query('UPDATE bookings SET status=$1 WHERE id=$2',[next,bid]);
     await client.query('INSERT INTO booking_events(booking_id,status,actor_id) VALUES($1,$2,$3)',[bid,next,req.user.id]);
     const label={confirmed:'подтверждён',completed:'выполнен',cancelled:'отменён'}[next];
