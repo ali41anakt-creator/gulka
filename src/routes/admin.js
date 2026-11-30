@@ -39,8 +39,8 @@ router.patch('/users/:id/role', wrap(async (req, res) => {
     if (active.rowCount) throw new HttpError(409, 'Сначала завершите активные заказы пользователя');
     if (user.role === 'master' && role !== 'master'
       && (await client.query("SELECT to_regclass('wallet_topups') AS wallet")).rows[0].wallet) {
-      const funds = await client.query(`SELECT 1 FROM cleaner_wallets WHERE master_id=$1 AND balance_minor>0
-        UNION ALL SELECT 1 FROM wallet_topups WHERE master_id=$1 AND status='pending' LIMIT 1`, [uid]);
+      const funds = await client.query(`SELECT 1 FROM cleaner_wallets WHERE master_id=$1 AND NOT is_demo AND balance_minor>0
+        UNION ALL SELECT 1 FROM wallet_topups WHERE master_id=$1 AND NOT is_demo AND status='pending' LIMIT 1`, [uid]);
       if (funds.rowCount) throw new HttpError(409, 'У исполнителя есть остаток на балансе или пополнение в обработке');
     }
     await client.query("UPDATE users SET role=$1,token_version=token_version+1,verification_status=CASE WHEN $1='master' THEN 'pending' ELSE 'not_required' END WHERE id=$2", [role, uid]);

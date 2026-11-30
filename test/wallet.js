@@ -9,15 +9,19 @@ const connectionString = process.env.WALLET_TEST_DATABASE_URL;
 if (!connectionString || !['localhost', '127.0.0.1'].includes(new URL(connectionString).hostname)) {
   throw new Error('Set WALLET_TEST_DATABASE_URL to an isolated local PostgreSQL instance.');
 }
-const schema = 'cleanlink_wallet_test_' + Date.now();
+const schema = 'cleanlink_wallet_test_' + randomUUID().replaceAll('-', '');
 const setup = new Pool({ connectionString });
 const secret = 'local-wallet-test-key';
+const demo = process.argv.includes('--demo');
 Object.assign(process.env, {
   NODE_ENV: 'test', DATABASE_URL: connectionString, DATABASE_SSL: 'false',
   BASE_URL: 'https://cleanlink.test', CLEANLINK_WALLET_ENABLED: 'true',
   FREEDOM_PAY_MERCHANT_ID: '12345', FREEDOM_PAY_SECRET: secret, FREEDOM_PAY_TEST_MODE: 'true',
   JWT_SECRET: 'local-wallet-test-jwt', PGOPTIONS: '-c search_path=' + schema,
+  CLEANLINK_WALLET_MODE: demo ? 'demo' : '',
+  CLEANLINK_WALLET_DEMO_MASTER_IDS: demo ? '2,4' : '',
 });
+if (demo) for (const key of ['FREEDOM_PAY_MERCHANT_ID', 'FREEDOM_PAY_SECRET', 'FREEDOM_PAY_TEST_MODE']) delete process.env[key];
 
 // Scripted Freedom Pay HTTPS responses, while the app, routes, and PostgreSQL are real.
 const realFetch = global.fetch;
@@ -36,6 +40,7 @@ function xml(script, fields) {
 global.fetch = async (url, options) => {
   const target = new URL(url);
   if (target.hostname !== 'api.freedompay.kz') return realFetch(url, options);
+  assert(!demo, 'The simulator must never contact Freedom Pay');
   const script = target.pathname.slice(1);
   const fields = Object.fromEntries(options.body);
   assert.equal(fields.pg_sig, sign(script, fields));
@@ -63,7 +68,7 @@ global.fetch = async (url, options) => {
   });
 };
 
-let db, appServer, origin, count = 0;
+let db, appServer, origin, schemaCreated = false, count = 0;
 async function check(label, test) {
   await test();
   console.log('PASS', label);
@@ -93,6 +98,7 @@ const migrate = (file) => db.query(fs.readFileSync(path.join(__dirname, '../db',
 
 async function main() {
   await setup.query(`CREATE SCHEMA "${schema}"`);
+  schemaCreated = true;
   db = require('../src/db');
   assert.equal((await db.query('SELECT current_schema() AS s')).rows[0].s, schema);
   await migrate('schema.sql');
@@ -126,6 +132,54 @@ async function main() {
   const wallet = async (who = master) => (await call('GET', '/wallet', null, who)).body;
   const change = (id, status, who = master) => call('PATCH', `/bookings/${id}/status`, { status }, who);
   const topup = { id: randomUUID(), amount: 501 };
+
+  if (demo) {
+    await check('Only designated master profiles can simulate payment', async () => {
+      assert.equal((await call('GET', '/config')).body.wallet, true);
+      assert.equal((await wallet()).demo, true);
+      assert.deepEqual(await wallet(other), { enabled: false });
+      assert.equal((await call('POST', '/wallet/topups', topup, other)).status, 403);
+      assert.equal((await call('POST', '/wallet/topups', topup, pending)).status, 403);
+      assert.equal((await call('POST', '/wallet/topups', topup, client)).status, 403);
+    });
+    await db.query('INSERT INTO cleaner_wallets(master_id,balance_minor) VALUES($1,80000)', [users.master]);
+    const realTopup = randomUUID();
+    await db.query('INSERT INTO wallet_topups(id,master_id,amount_minor) VALUES($1,$2,50100)', [realTopup, users.master]);
+    await check('Real balance and real payment cannot be used in the simulator', async () => {
+      assert.equal((await wallet()).balanceMinor, 0);
+      assert.equal((await change(first, 'confirmed')).status, 409);
+      assert.equal((await call('POST', '/wallet/topups/' + realTopup + '/simulate', {}, master)).status, 404);
+    });
+    await check('Simulated checkout stays pending until confirmation and credits once', async () => {
+      const checkout = await call('POST', '/wallet/topups', topup, master);
+      assert.deepEqual(checkout.body, { status: 'pending', demoCheckout: { id: topup.id, amountMinor: 50100 } });
+      assert.equal((await call('POST', '/wallet/topups/' + topup.id + '/check', {}, master)).body.status, 'pending');
+      assert.equal((await wallet()).balanceMinor, 0);
+      const simulate = '/wallet/topups/' + topup.id + '/simulate';
+      const results = await Promise.all([call('POST', simulate, {}, master), call('POST', simulate, {}, master)]);
+      assert.deepEqual(results.map(r => r.body), [{ status: 'paid', demo: true }, { status: 'paid', demo: true }]);
+      assert.equal((await wallet()).balanceMinor, 50100);
+      assert.equal((await wallet()).entries.length, 1);
+    });
+    await check('Confirmation charges 10% from test funds and cancellation refunds it', async () => {
+      assert.equal((await change(first, 'confirmed')).status, 200);
+      assert.equal((await wallet()).balanceMinor, 90);
+      assert.equal((await change(second, 'confirmed')).status, 409);
+      const report = (await call('GET', '/wallet/summary', null, admin)).body;
+      assert.deepEqual(report, { demo: true, balances: 90, topups: 50100, earned: 0, reserved: 50010 });
+      assert.equal((await change(first, 'cancelled', client)).status, 200);
+      assert.equal((await wallet()).balanceMinor, 50100);
+      const { rows: [real] } = await db.query('SELECT balance_minor FROM cleaner_wallets WHERE master_id=$1 AND NOT is_demo', [users.master]);
+      assert.equal(Number(real.balance_minor), 80000);
+    });
+    await check('Undesignated cleaners can still confirm orders without a demo account', async () => {
+      await db.query('UPDATE bookings SET master_id=$1 WHERE id=$2', [users.other, second]);
+      assert.equal((await change(second, 'confirmed', other)).status, 200);
+      assert.equal((await db.query('SELECT commission_minor FROM bookings WHERE id=$1', [second])).rows[0].commission_minor, 0);
+    });
+    console.log(`${count} demo wallet scenarios passed.`);
+    return;
+  }
 
   await check('Legacy confirmed booking can be cancelled without creating balance', async () => {
     assert.equal((await change(oldConfirmed, 'cancelled', client)).status, 200);
@@ -215,6 +269,6 @@ async function main() {
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (appServer) await new Promise(resolve => appServer.close(resolve));
   if (db) await db.pool.end();
-  await setup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+  if (schemaCreated) await setup.query(`DROP SCHEMA "${schema}" CASCADE`);
   await setup.end();
 });

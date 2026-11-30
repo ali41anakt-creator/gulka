@@ -3,8 +3,7 @@ const db = require('../db');
 const { HttpError, wrap, str, id } = require('../utils');
 const { authRequired, requireRole } = require('../middleware/auth');
 const { quote, availableSlots } = require('../pricing');
-const { walletEnabled } = require('../config');
-const { commissionFor, recordEntry } = require('../wallet');
+const { commissionFor, modeFor, recordEntry } = require('../wallet');
 
 const SELECT = `SELECT b.id,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
   b.duration_minutes AS "durationMinutes",b.payment_method AS "paymentMethod",b.payment_status AS "paymentStatus",
@@ -53,15 +52,18 @@ router.get('/my',authRequired,requireRole('user'),wrap(async(req,res)=>{
 router.get('/incoming',authRequired,requireRole('master','admin'),wrap(async(req,res)=>{
   const admin=req.user.role==='admin';
   const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC`,admin?[]:[req.user.id]);
-  if (walletEnabled) {
-    for (const booking of rows) {
-      if (booking.status === 'pending' && booking.masterId) booking.commissionMinor = commissionFor(booking.price);
-      if (!admin && ['pending', 'cancelled'].includes(booking.status)) {
-        booking.address = null;
-        booking.clientName = null;
-        booking.clientPhone = null;
-        booking.comment = '';
-      }
+  for (const booking of rows) {
+    const mode = modeFor(booking.masterId);
+    if (!mode) continue;
+    if (booking.status === 'pending') {
+      booking.commissionMinor = commissionFor(booking.price);
+      booking.demoCommission = mode === 'demo';
+    }
+    if (!admin && ['pending', 'cancelled'].includes(booking.status)) {
+      booking.address = null;
+      booking.clientName = null;
+      booking.clientPhone = null;
+      booking.comment = '';
     }
   }
   res.json(rows);
@@ -79,18 +81,20 @@ router.patch('/:id/status',authRequired,wrap(async(req,res)=>{
     if(!allowed[b.status]?.includes(next)) throw new HttpError(400,'Такой переход статуса недоступен');
     if(owner&&+new Date(b.scheduled_at)-Date.now()<3*3600000) throw new HttpError(400,'До уборки меньше трёх часов. Обратитесь к исполнителю для отмены.');
     if(next==='completed'&&Date.now()<+new Date(b.scheduled_at)+b.duration_minutes*60000) throw new HttpError(400,'Завершить заказ можно после окончания запланированной уборки');
-    if (walletEnabled && next === 'confirmed') {
-      if (!b.master_id) throw new HttpError(409, 'У заказа нет исполнителя');
+    const mode = modeFor(b.master_id);
+    if (mode && next === 'confirmed') {
       const { rows: [master] } = await client.query(`SELECT id FROM users
         WHERE id=$1 AND role='master' AND verification_status='verified' FOR SHARE`, [b.master_id]);
       if (!master) throw new HttpError(409, 'Исполнитель должен пройти проверку');
       const amount = commissionFor(b.price);
       if (amount) {
-        await recordEntry(client, { masterId: b.master_id, amount: -amount, kind: 'commission', bookingId: bid });
-        await client.query('UPDATE bookings SET commission_minor=$1 WHERE id=$2', [amount, bid]);
+        const isDemo = mode === 'demo';
+        await recordEntry(client, { masterId: b.master_id, isDemo, amount: -amount, kind: 'commission', bookingId: bid });
+        await client.query('UPDATE bookings SET commission_minor=$1, commission_is_demo=$2 WHERE id=$3', [amount, isDemo, bid]);
       }
     } else if (next === 'cancelled' && b.commission_minor > 0) {
-      await recordEntry(client, { masterId: b.master_id, amount: b.commission_minor, kind: 'commission_refund', bookingId: bid });
+      await recordEntry(client, { masterId: b.master_id, isDemo: b.commission_is_demo,
+        amount: b.commission_minor, kind: 'commission_refund', bookingId: bid });
     }
     await client.query('UPDATE bookings SET status=$1 WHERE id=$2',[next,bid]);
     await client.query('INSERT INTO booking_events(booking_id,status,actor_id) VALUES($1,$2,$3)',[bid,next,req.user.id]);

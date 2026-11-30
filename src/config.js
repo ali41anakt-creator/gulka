@@ -20,6 +20,11 @@ const validPaymentOrigin = /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(baseUrl)
   || (!isProd && /^http:\/\/127\.0\.0\.1:\d+$/.test(baseUrl) && paymentTestMode);
 const hasWalletProvider = /^\d+$/.test(merchantId || '') && Boolean(paymentSecret) && validPaymentOrigin
   && !(paymentTestMode && process.env.VERCEL_ENV === 'production');
+const demoMasterIds = new Set((process.env.CLEANLINK_WALLET_DEMO_MASTER_IDS || '').split(',').map(Number)
+  .filter(id => Number.isSafeInteger(id) && id > 0));
+const walletMode = process.env.CLEANLINK_WALLET_MODE === 'demo'
+  ? (demoMasterIds.size ? 'demo' : null)
+  : (process.env.CLEANLINK_WALLET_ENABLED === 'true' && hasWalletProvider ? 'live' : null);
 
 module.exports = {
   isProd,
@@ -31,7 +36,9 @@ module.exports = {
   // Render routes traffic to 0.0.0.0; local development remains on localhost.
   host: process.env.HOST || (isProd ? '0.0.0.0' : '127.0.0.1'),
   baseUrl,
-  walletEnabled: process.env.CLEANLINK_WALLET_ENABLED === 'true' && hasWalletProvider,
+  walletEnabled: Boolean(walletMode),
+  walletMode,
+  demoMasterIds,
   freedomPay: { merchantId, paymentSecret, testMode: paymentTestMode, configured: hasWalletProvider },
   demo: process.env.SEED_DEMO === 'true' && !isProd,
 };
