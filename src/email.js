@@ -31,8 +31,13 @@ async function sendVerificationCode(email, code) {
       });
       if (!response.ok) throw new Error('Provider rejected message');
     }
-  } catch {
+  } catch (error) {
     // Do not log credentials, recipient addresses, or verification codes.
+    const knownCodes = ['EAUTH', 'ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'EENVELOPE', 'ETLS'];
+    console.error('Email delivery failed', {
+      code: knownCodes.includes(error.code) ? error.code : 'PROVIDER_ERROR',
+      status: Number.isInteger(error.responseCode) ? error.responseCode : undefined,
+    });
     throw new HttpError(502, 'Не получилось отправить код. Проверьте адрес и попробуйте позже.');
   }
 }
