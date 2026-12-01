@@ -62,6 +62,7 @@ async function main() {
       "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_status VARCHAR(16) NOT NULL DEFAULT 'due'",
     ]) await client.query(sql);
     await client.query("UPDATE users SET verification_status = 'pending' WHERE role = 'master' AND verification_status = 'not_required'");
+    await client.query(fs.readFileSync(path.join(__dirname, '../../db/upgrade-v3.sql'), 'utf8'));
     console.log('Схема применена');
 
     for (const [slug, name] of CATEGORIES) {

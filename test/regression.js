@@ -24,6 +24,7 @@ async function main(){
   assert.equal((await db.query('SELECT current_schema() AS s')).rows[0].s,schema,'Isolated schema must be selected');
   await db.query(fs.readFileSync(path.join(__dirname,'../db/schema.sql'),'utf8'));
   await db.query(fs.readFileSync(path.join(__dirname,'../db/upgrade-v2.sql'),'utf8'));
+  await db.query(fs.readFileSync(path.join(__dirname,'../db/upgrade-v3.sql'),'utf8'));
   const hash=await bcrypt.hash('Testing2026!',10);
   const users={};for(const [name,role] of [['admin','admin'],['master','master'],['other','master'],['client','user']]){
     users[name]=(await db.query(`INSERT INTO users(name,email,password_hash,role,phone,verification_status) VALUES($1,$2,$3,$4,'+7 700 000 00 00',$5) RETURNING id`,[name,name+'@test.local',hash,role,role==='master'?'verified':'not_required'])).rows[0].id;
@@ -31,6 +32,7 @@ async function main(){
   await db.query("INSERT INTO categories(slug,name) VALUES('apartment','Уборка квартиры')");
   const serviceId=(await db.query(`INSERT INTO services(master_id,category_id,title,price,extra_rate,duration_minutes,duration,included)
     VALUES($1,1,'Тестовая уборка',5000,100,120,'2 часа','["Полы"]') RETURNING id`,[users.master])).rows[0].id;
+  const codes=new Map();require('../src/email').sendVerificationCode=async(email,code)=>codes.set(email,code);
   const app=require('../src/app');server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});base=`http://127.0.0.1:${server.address().port}`;
   const admin=await login('admin@test.local'),master=await login('master@test.local'),other=await login('other@test.local'),client=await login('client@test.local');
   await check('PostgreSQL health',async()=>assert.equal((await call('GET','/health')).data.db,'up'));
@@ -48,7 +50,7 @@ async function main(){
   await check('Client cannot access admin users',async()=>assert.equal((await call('GET','/admin/users',null,client)).status,403));
   await check('Cookie mutations require CSRF token',async()=>assert.equal((await call('PATCH','/auth/me',{},client,{'X-CSRF-Token':''})).status,403));
   await check('Cross-origin mutation rejected',async()=>assert.equal((await call('POST','/auth/login',{},null,{Origin:'https://untrusted.example'})).status,403));
-  await check('Cannot register admin role',async()=>{const r=await call('POST','/auth/register',{name:'New User',email:'new@test.local',password:'Testing2026!',role:'admin'});assert.equal(r.status,201);assert.equal(r.data.user.role,'user');});
+  await check('Cannot register admin role',async()=>{const r=await call('POST','/auth/register',{name:'New User',email:'new@test.local',password:'Testing2026!',role:'admin'});assert.equal(r.status,202);const v=await call('POST','/auth/verify-email',{email:r.data.email,code:codes.get(r.data.email)});assert.equal(v.status,201);assert.equal(v.data.user.role,'user');});
   await check('Weak password rejected',async()=>assert.equal((await call('POST','/auth/register',{name:'New User',email:'weak@test.local',password:'123'})).status,400));
   await check('Duplicate email rejected',async()=>assert.equal((await call('POST','/auth/register',{name:'New User',email:'new@test.local',password:'Testing2026!'})).status,409));
   const day=new Date(Date.now()+5*3600000+3*86400000).toISOString().slice(0,10);

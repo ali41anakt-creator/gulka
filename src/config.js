@@ -33,6 +33,14 @@ module.exports = {
   databaseSsl: process.env.DATABASE_SSL === 'true',
   databasePoolMax: Math.max(2, Math.min(20, Math.trunc(Number(process.env.DATABASE_POOL_MAX) || 5))),
   jwtSecret,
+  resendApiKey: process.env.RESEND_API_KEY?.trim(),
+  emailFrom: process.env.EMAIL_FROM?.trim() || process.env.SMTP_USER?.trim(),
+  smtp: {
+    host: process.env.SMTP_HOST?.trim(),
+    port: Number(process.env.SMTP_PORT) || 465,
+    user: process.env.SMTP_USER?.trim(),
+    pass: process.env.SMTP_PASSWORD,
+  },
   // Render routes traffic to 0.0.0.0; local development remains on localhost.
   host: process.env.HOST || (isProd ? '0.0.0.0' : '127.0.0.1'),
   baseUrl,

@@ -15,7 +15,8 @@
     "test:deployment": "node test/deployment.js",
     "test:wallet": "node test/wallet.js",
     "test:wallet:demo": "node test/wallet.js --demo",
-    "test:favorites": "node test/favorites.mjs"
+    "test:favorites": "node test/favorites.mjs",
+    "test:email": "node test/email-verification.js"
   },
   "engines": {
     "node": "22.x"
@@ -28,6 +29,7 @@
     "express-rate-limit": "^7.4.0",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.2",
     "pg": "^8.12.0",
     "saxes": "^6.0.0"
   }
