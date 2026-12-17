@@ -7,11 +7,11 @@ router.use(authRequired, requireRole('admin'));
 
 router.get('/stats', wrap(async (_req, res) => {
   const [users, services, bookings, revenue] = await Promise.all([
-    db.query('SELECT role, COUNT(*)::int AS n FROM users WHERE deleted_at IS NULL GROUP BY role'),
+    db.query('SELECT role, COUNT(*)::int AS n FROM users WHERE deleted_at IS NULL AND NOT is_demo GROUP BY role'),
     db.query(`SELECT COUNT(*)::int AS n FROM services s LEFT JOIN users u ON u.id=s.master_id
-              WHERE s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL`),
-    db.query('SELECT status, COUNT(*)::int AS n FROM bookings GROUP BY status'),
-    db.query(`SELECT COALESCE(SUM(price),0)::bigint AS total FROM bookings WHERE status='completed' AND payment_status='paid'`),
+              WHERE NOT u.is_demo AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL`),
+    db.query('SELECT status, COUNT(*)::int AS n FROM bookings WHERE NOT is_demo GROUP BY status'),
+    db.query(`SELECT COALESCE(SUM(price),0)::bigint AS total FROM bookings WHERE NOT is_demo AND status='completed' AND payment_status='paid'`),
   ]);
   res.json({
     users: Object.fromEntries(users.rows.map((r) => [r.role, r.n])),
@@ -21,9 +21,23 @@ router.get('/stats', wrap(async (_req, res) => {
   });
 }));
 
+router.get('/analytics', wrap(async (_req, res) => {
+  const { rows: [metrics] } = await db.query(`
+    SELECT COUNT(*)::int AS orders, COUNT(DISTINCT user_id)::int AS customers,
+      COUNT(*) FILTER (WHERE status='completed')::int AS completed,
+      COUNT(*) FILTER (WHERE status='cancelled')::int AS cancelled,
+      COUNT(*) FILTER (WHERE status='completed' AND payment_status='paid')::int AS paid,
+      COALESCE(SUM(price) FILTER (WHERE status='completed' AND payment_status='paid'),0)::bigint AS volume,
+      (SELECT count(*)::int FROM reviews r JOIN users u ON r.user_id=u.id
+        WHERE NOT u.is_demo AND r.created_at >= now()-interval '30 days') AS reviews,
+      (SELECT count(*)::int FROM bookings WHERE is_demo) AS "demoOrders"
+    FROM bookings WHERE NOT is_demo AND created_at >= now()-interval '30 days'`);
+  res.json(metrics);
+}));
+
 router.get('/users', wrap(async (_req, res) => {
   const { rows } = await db.query(
-    `SELECT id, name, email, phone, city, bio, role, verification_status AS "verificationStatus",
+    `SELECT id, is_demo AS demo, name, email, phone, city, bio, role, verification_status AS "verificationStatus",
             created_at AS "createdAt" FROM users WHERE deleted_at IS NULL ORDER BY id`);
   res.json(rows);
 }));

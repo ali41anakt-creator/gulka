@@ -5,7 +5,7 @@ const { authRequired, requireRole } = require('../middleware/auth');
 const { quote, availableSlots } = require('../pricing');
 const { commissionFor, modeFor, recordEntry } = require('../wallet');
 
-const SELECT = `SELECT b.id,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
+const SELECT = `SELECT b.id,b.is_demo AS demo,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
   b.duration_minutes AS "durationMinutes",b.payment_method AS "paymentMethod",b.payment_status AS "paymentStatus",
   b.created_at AS "createdAt",b.service_id AS "serviceId",COALESCE(b.service_title,s.title) AS "serviceTitle",
   s.category_id AS "categoryId",b.master_id AS "masterId",u.name AS "clientName",
@@ -31,7 +31,7 @@ router.post('/', authRequired, requireRole('user'), wrap(async (req,res) => {
     if (!customer.rowCount) throw new HttpError(401, 'Пользователь не найден');
     const { rows } = await client.query(`SELECT s.* FROM services s JOIN users u ON u.id=s.master_id
       WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL
-        AND u.verification_status='verified' FOR SHARE OF s,u`, [serviceId]);
+        AND u.verification_status='verified' AND u.is_demo=$2 FOR SHARE OF s,u`, [serviceId,req.user.is_demo]);
     const s = rows[0];
     if (!s) throw new HttpError(404,'Услуга недоступна');
     // One PostgreSQL transaction lock per master: simultaneous requests cannot both reserve a slot.
@@ -40,9 +40,9 @@ router.post('/', authRequired, requireRole('user'), wrap(async (req,res) => {
     const busy = await client.query("SELECT scheduled_at,duration_minutes FROM bookings WHERE master_id=$1 AND status IN ('pending','confirmed')", [s.master_id]);
     if (!availableSlots(day,calculated.duration,busy.rows).some(x=>x.startsAt===when.toISOString())) throw new HttpError(409,'Время уже занято или недоступно. Выберите другой слот.');
     if (Number(req.body.expectedTotal) !== calculated.total) throw new HttpError(409,'Стоимость изменилась. Обновите расчёт перед оформлением.');
-    const result = await client.query(`INSERT INTO bookings(service_id,user_id,master_id,service_title,scheduled_at,address,phone,comment,price,duration_minutes,area,extras,payment_method)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'cash_after_service') RETURNING id`,
-      [s.id,req.user.id,s.master_id,s.title,when.toISOString(),address,phone,comment,calculated.total,calculated.duration,calculated.area,JSON.stringify(calculated.extras)]);
+    const result = await client.query(`INSERT INTO bookings(service_id,user_id,master_id,service_title,scheduled_at,address,phone,comment,price,duration_minutes,area,extras,payment_method,is_demo)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'cash_after_service',$13) RETURNING id`,
+      [s.id,req.user.id,s.master_id,s.title,when.toISOString(),address,phone,comment,calculated.total,calculated.duration,calculated.area,JSON.stringify(calculated.extras),req.user.is_demo]);
     const bid = result.rows[0].id;
     await client.query("INSERT INTO booking_events(booking_id,status,actor_id) VALUES($1,'pending',$2)", [bid,req.user.id]);
     await notification(client,s.master_id,bid,'new_booking',`Новая заявка: ${s.title}. Подтвердите время в кабинете.`);
@@ -57,7 +57,7 @@ router.get('/incoming',authRequired,requireRole('master','admin'),wrap(async(req
   const admin=req.user.role==='admin';
   const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC`,admin?[]:[req.user.id]);
   for (const booking of rows) {
-    const mode = modeFor(booking.masterId);
+    const mode = modeFor(booking.masterId, booking.demo);
     if (!mode) continue;
     if (booking.status === 'pending') {
       booking.commissionMinor = commissionFor(booking.price);
@@ -85,7 +85,7 @@ router.patch('/:id/status',authRequired,wrap(async(req,res)=>{
     if(!allowed[b.status]?.includes(next)) throw new HttpError(400,'Такой переход статуса недоступен');
     if(owner&&+new Date(b.scheduled_at)-Date.now()<3*3600000) throw new HttpError(400,'До уборки меньше трёх часов. Обратитесь к исполнителю для отмены.');
     if(next==='completed'&&Date.now()<+new Date(b.scheduled_at)+b.duration_minutes*60000) throw new HttpError(400,'Завершить заказ можно после окончания запланированной уборки');
-    const mode = modeFor(b.master_id);
+    const mode = modeFor(b.master_id, b.is_demo);
     if (mode && next === 'confirmed') {
       const { rows: [master] } = await client.query(`SELECT id FROM users
         WHERE id=$1 AND role='master' AND verification_status='verified' FOR SHARE`, [b.master_id]);

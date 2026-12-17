@@ -74,7 +74,7 @@ router.get('/summary', requireRole('admin'), wrap(async (_req, res) => {
 router.use(requireRole('master'));
 
 router.get('/', wrap(async (req, res) => {
-  const mode = modeFor(req.user.id);
+  const mode = modeFor(req.user.id, req.user.is_demo);
   if (!mode) return res.json({ enabled: false });
   const demo = mode === 'demo';
   const { rows: [data] } = await db.query(`SELECT
@@ -106,7 +106,7 @@ async function startCheckout(topup) {
 }
 
 router.use('/topups', (req, _res, next) => {
-  const mode = modeFor(req.user.id);
+  const mode = modeFor(req.user.id, req.user.is_demo);
   if (!mode) return next(new HttpError(403, 'Пополнение баланса недоступно для этого профиля'));
   req.demoWallet = mode === 'demo';
   next();

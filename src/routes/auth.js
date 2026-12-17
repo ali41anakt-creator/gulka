@@ -16,7 +16,7 @@ function sessionResponse(res, user, status = 200) {
 
 const publicUser = (u) => ({
   id: u.id, name: u.name, email: u.email, phone: u.phone, city: u.city,
-  bio: u.bio, role: u.role, verificationStatus: u.verification_status,
+  bio: u.bio, role: u.role, demo: Boolean(u.is_demo), verificationStatus: u.verification_status,
 });
 
 // Заглушка-хэш, чтобы время ответа не выдавало существование email

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
                 CHECK (verification_status IN ('not_required','pending','verified','rejected')),
   password_hash TEXT         NOT NULL,
   role          VARCHAR(10)  NOT NULL DEFAULT 'user' CHECK (role IN ('user','master','admin')),
+  is_demo       BOOLEAN NOT NULL DEFAULT FALSE,
   deleted_at    TIMESTAMPTZ,
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   id            SERIAL PRIMARY KEY,
   service_id    INTEGER NOT NULL REFERENCES services(id),
   user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  is_demo       BOOLEAN NOT NULL DEFAULT FALSE,
   scheduled_at  TIMESTAMPTZ NOT NULL,
   address       VARCHAR(250) NOT NULL,
   comment       VARCHAR(500) NOT NULL DEFAULT '',

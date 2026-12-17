@@ -1,0 +1,124 @@
+#main:focus {outline:none}
+.mobile-title,#toggle-filters {display:none}
+@media(max-width:760px) {
+  .mobile-title {display:block;margin:0 0 15px;font-size:20px}
+  #toggle-filters {display:flex;min-height:40px;padding:8px}
+  #filters:not(.expanded) {display:none}
+  .catalog-layout {gap:15px}
+  .filter-panel>div {min-width:0}
+  #booking-form input,#booking-form textarea,#filters input,#filters select,.auth-form input {font-size:16px}
+}
+/* CleanLink: cobalt ink, warm paper and yellow action controls. */
+:root { --ink:#112e52; --green:#144ab7; --green-dark:#113578; --paper:#fbfaf5; --muted:#4b5f76; --line:#ced7de; --cream:#e9f0fa; --lemon:#f7df72; }
+body,header,#main,footer {background:var(--paper)}
+header {border-bottom:1px solid var(--line)}
+.container {width:min(1120px,calc(100% - 80px))}
+.header-inner {height:78px}
+.logo {font-size:24px}
+.logo img {width:37px;height:37px}
+.desktop-nav {gap:22px;font-size:14px}
+.btn,.header-actions>.btn {border-radius:10px}
+.btn:not(.secondary):not(.light):not(.danger) {box-shadow:none}
+.estimate {display:grid;grid-template-columns:1.12fr 1fr;gap:6%;align-items:center;padding:56px 0}
+.opening h1 {font:600 clamp(48px,5.1vw,75px)/1.03 "Segoe UI",Arial,sans-serif;letter-spacing:-.058em;margin:18px 0 22px}
+.opening em {color:var(--green);font:italic normal 1.06em/1 Georgia,serif}
+.opening>p:not(.locality) {font-size:17px;max-width:430px;line-height:1.6;margin-bottom:23px}
+.locality,.plain-link {color:var(--green);display:inline-flex;align-items:center;gap:6px;font-weight:650;font-size:15px}
+.plain-link:hover,.company-directory a:not(.btn):hover {text-decoration:underline}
+#estimate-form {padding:32px 36px;background:#1549ae;color:white;border-radius:10px 46px 10px 10px}
+#estimate-form h2 {font-size:28px;letter-spacing:-.035em;color:white;margin-bottom:20px}
+#estimate-form label {display:block;font-size:14px;font-weight:500;color:#eff6ff}
+#estimate-form select,#estimate-form input[type=number] {color:var(--ink);background:white;border:0;border-radius:7px;font-weight:600;font-size:16px}
+#estimate-form select {margin-top:6px;padding:12px;width:100%}
+.area-row {display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+#estimate-form input[type=number] {width:88px;text-align:center;padding:6px;min-height:36px}
+#area-slider {width:100%;padding:0;margin:0;min-height:38px;accent-color:var(--lemon);cursor:pointer;border:none;box-shadow:none;background:none}
+#estimate-output {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 18px;border-top:1px solid #ffffff55;padding-top:12px}
+#estimate-output span {font-size:12px;text-align:right;line-height:1.4;color:#e5efff}
+#estimate-output strong {font-size:32px;letter-spacing:-.04em;line-height:1.25}
+#estimate-form .btn,.join-banner .btn.light {background:var(--lemon);color:#102953;border:0}
+#estimate-form .btn {width:100%}
+#estimate-form .btn:hover,.join-banner .btn.light:hover {background:#ffe991}
+#estimate-form :focus-visible {outline:3px solid var(--lemon);outline-offset:3px}
+.picks {padding:0 0 50px}
+.picks .section-head {margin-bottom:20px;align-items:center}
+.picks h2,.company-directory h1,.metrics h2 {font-size:clamp(28px,3vw,38px)}
+#picks-list,.service-grid,.catalog-layout .service-grid {display:block;border-top:1px solid var(--line)}
+.offer {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:24px;align-items:center;padding:23px 0;border-bottom:1px solid var(--line)}
+.offer a {display:block}
+.offer-name {overflow-wrap:anywhere}
+.offer-name span,.offer-price span {font-size:13px;line-height:1.5;color:var(--muted)}
+.offer h3 {font-size:21px;letter-spacing:-.025em;font-weight:650;margin:4px 0}
+.offer p {font-size:14px;line-height:1.5}
+.offer-price {text-align:right}
+.offer-price strong,.offer-price span {display:block;white-space:nowrap}
+.offer-price strong {font-size:23px;color:var(--green);font-weight:650;letter-spacing:-.03em}
+.offer:hover h3 {text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;color:var(--green)}
+.offer .icon {width:18px}
+.offer .favorite-button {color:var(--green);border-color:var(--line)}
+.how-section {background:#e6eef9;border:0;border-radius:12px}
+.step-number {color:var(--green)}
+.join-banner {background:#133563;box-shadow:none;border-radius:12px}
+.company-directory,.metrics {padding:48px 0 64px}
+.company-directory>p,.metrics>p {max-width:660px;margin:15px 0 30px}
+.company-directory article {border-top:1px solid var(--line);padding:22px 0;display:grid;align-items:center;grid-template-columns:1.1fr 1fr 1.4fr auto;gap:14px}
+.company-directory article h3 {font-size:21px}
+.company-directory article a {color:var(--green);overflow-wrap:anywhere}
+.company-directory .btn {margin-top:28px}
+.metrics {max-width:740px;padding:10px 0}
+.metrics dl>div {display:flex;gap:14px;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}
+.metrics dd {margin:0;font-weight:bold;white-space:nowrap}
+.demo-banner:not([hidden]) {display:block;text-align:center;background:#fff0b7;color:#493b10;padding:10px 16px;font-size:14px}
+.demo-banner[hidden] {display:none}
+.table-actions {flex-wrap:wrap}
+.manage-table {font-size:14px}
+.manage-table td p,.manage-table th,.status,.booking-info span,.stat p {font-size:12px}
+.manage-table td {overflow-wrap:anywhere}
+.manage-table th {background:#e9f0fb}
+.booking-info strong,.booking-card .small,.filter-panel label,.booking-aside .small {font-size:14px}
+.detail-main h1 {margin-top:12px}
+.booking-aside .btn {font-size:15px}
+@media(max-width:1050px){
+  .container {width:calc(100% - 48px)}
+  .desktop-nav {display:none}
+  .header-actions .menu-toggle {display:grid}
+  .estimate {gap:28px}
+  #estimate-form {padding:24px}
+  .company-directory article {grid-template-columns:1fr 1fr}
+}
+@media(max-width:760px){
+  .container {width:calc(100% - 34px)}
+  .header-inner {height:68px}
+  .estimate {grid-template-columns:1fr;padding:28px 0 36px;gap:22px}
+  .opening h1 {font-size:clamp(41px,10vw,58px);margin:10px 0 14px}
+  .opening>p:not(.locality) {font-size:15px;margin-bottom:12px}
+  .locality,.plain-link {font-size:14px}
+  #estimate-form {padding:22px 20px;border-radius:8px 32px 8px 8px}
+  #estimate-form h2 {font-size:23px;margin-bottom:14px}
+  #estimate-output strong {font-size:26px}
+  .picks .section-head {flex-wrap:wrap;gap:10px}
+  .offer {grid-template-columns:1fr auto;gap:10px 16px;padding:18px 0}
+  .offer h3 {font-size:19px}
+  .offer-name {grid-column:1}
+  .offer-price {display:flex!important;flex-wrap:wrap;text-align:left;align-items:center;gap:10px;grid-column:1/-1}
+  .offer-price strong {font-size:20px}
+  .offer .favorite-button {grid-column:2;grid-row:1;align-self:start}
+  .company-directory article {grid-template-columns:1fr;gap:7px}
+  .company-directory {padding:28px 0 45px}
+  .page-heading h1,.detail-main h1 {font-size:32px}
+  .dashboard-tabs {gap:17px}
+  .catalog-layout,.detail-layout {grid-template-columns:minmax(0,1fr)}
+  .filter-panel {position:static}
+  .results-top {flex-wrap:wrap}
+  .stat {padding:14px;min-width:0}
+  .stat strong {font-size:22px}
+  .header-actions>.btn {overflow:hidden;max-width:115px}
+  .manage-table td {overflow-wrap:anywhere}
+}
+@media(max-width:400px){
+ .logo {font-size:18px;gap:5px}
+ .logo img {width:28px;height:28px}
+ .header-actions {gap:5px}
+ .header-actions .icon-button {width:33px;height:36px}
+ .header-actions>.btn {font-size:11px;padding:8px;max-width:94px}
+}

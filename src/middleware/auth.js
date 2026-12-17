@@ -17,7 +17,7 @@ async function loadUser(req) {
   catch { throw new HttpError(401, 'Сессия истекла, войдите заново'); }
   // Берём пользователя из БД: смена роли / удаление действуют сразу
   const { rows } = await db.query(
-    'SELECT id, name, email, phone, city, bio, role, verification_status, token_version FROM users WHERE id=$1 AND deleted_at IS NULL',
+    'SELECT id, name, email, phone, city, bio, role, is_demo, verification_status, token_version FROM users WHERE id=$1 AND deleted_at IS NULL',
     [payload.sub]);
   if (!rows[0]) throw new HttpError(401, 'Пользователь не найден');
   if ((payload.ver || 0) !== rows[0].token_version) throw new HttpError(401, 'Войдите в аккаунт заново');

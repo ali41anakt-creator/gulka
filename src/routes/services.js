@@ -5,7 +5,7 @@ const { authRequired, authOptional, requireRole } = require('../middleware/auth'
 const { quote, availableSlots } = require('../pricing');
 
 const SELECT = `
-  SELECT s.id, s.title, s.description AS "desc", s.full_desc AS "fullDesc", s.price,
+  SELECT s.id, m.is_demo AS demo, s.title, s.description AS "desc", s.full_desc AS "fullDesc", s.price,
          s.duration, s.duration_minutes AS "durationMinutes", s.city, s.km, s.badge, s.icon,
          s.extra_rate AS "extraRate", s.included, s.excluded, s.is_active AS active,
          COALESCE(NULLIF(s.provider_name,''), m.name) AS provider,
@@ -21,9 +21,10 @@ const SELECT = `
   ) r ON r.service_id = s.id`;
 
 // Список с фильтрами: ?category=&city=&search=&maxPrice=&minRating=
-router.get('/', wrap(async (req, res) => {
+router.get('/', authOptional, wrap(async (req, res) => {
   const where = ["s.is_active", 's.deleted_at IS NULL', 'm.deleted_at IS NULL', "m.verification_status = 'verified'"];
-  const params = [];
+  const params = [Boolean(req.user?.is_demo)];
+  where.push('m.is_demo=$1');
   const { category, city, search, maxPrice, minRating } = req.query;
   if (category) { params.push(String(category)); where.push(`c.slug = $${params.length}`); }
   if (city) { params.push(String(city).trim().slice(0, 60)); where.push(`LOWER(s.city) = LOWER($${params.length})`); }
@@ -52,10 +53,10 @@ router.get('/mine', authRequired, requireRole('master', 'admin'), wrap(async (re
   res.json(rows);
 }));
 
-router.get('/:id/availability', wrap(async (req, res) => {
+router.get('/:id/availability', authOptional, wrap(async (req, res) => {
   const sid = id(req.params.id);
   const { rows } = await db.query(`SELECT s.* FROM services s JOIN users u ON u.id=s.master_id
-    WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL AND u.verification_status='verified'`, [sid]);
+    WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL AND u.verification_status='verified' AND u.is_demo=$2`, [sid, Boolean(req.user?.is_demo)]);
   if (!rows[0]) throw new HttpError(404, 'Услуга недоступна');
   const calculated = quote(rows[0], req.query.area || 40, req.query.extras ? String(req.query.extras).split(',') : []);
   const busy = await db.query("SELECT scheduled_at,duration_minutes FROM bookings WHERE master_id=$1 AND status IN ('pending','confirmed')", [rows[0].master_id]);
@@ -66,7 +67,7 @@ router.get('/:id/availability', wrap(async (req, res) => {
 router.get('/:id', authOptional, wrap(async (req, res) => {
   const sid = id(req.params.id);
   const { rows } = await db.query(`${SELECT} WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL
-    AND m.deleted_at IS NULL AND m.verification_status='verified'`, [sid]);
+    AND m.deleted_at IS NULL AND m.verification_status='verified' AND m.is_demo=$2`, [sid, Boolean(req.user?.is_demo)]);
   if (!rows[0]) throw new HttpError(404, 'Услуга не найдена');
   const reviews = await db.query(
     `SELECT r.id, u.name, r.rating, r.text, r.created_at AS "createdAt"

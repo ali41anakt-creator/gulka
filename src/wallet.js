@@ -5,7 +5,8 @@ const { walletMode, demoMasterIds } = require('./config');
 const COMMISSION_PERCENT = 10;
 const commissionFor = price => Math.max(0, price) * COMMISSION_PERCENT;
 
-function modeFor(masterId) {
+function modeFor(masterId, isDemo = false) {
+  if (isDemo) return walletMode ? 'demo' : null;
   if (!masterId || (walletMode === 'demo' && !demoMasterIds.has(masterId))) return null;
   return walletMode;
 }

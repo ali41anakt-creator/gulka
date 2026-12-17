@@ -48,6 +48,19 @@ export function confirmAction(title,message,onConfirm,{danger=false}={}) {
   $('#confirm-button',el).onclick=async e=>{e.currentTarget.disabled=true;try{await onConfirm();closeDialog();}catch(error){$('.form-error',el).textContent=error.message;$('#confirm-button',el).disabled=false;}};
 }
 export function formError(form,error){const el=$('.form-error',form);if(el)el.textContent=error.message;else toast(error.message,true);}
-export function card(s) {
-  return `<article class="service-card">${favoriteButton(s.id)}<a href="#/services/${s.id}" class="service-picture ${esc(s.category)}" aria-label="${esc(s.title)}"><img src="/assets/room.svg" alt="Светлая комната после уборки — иллюстрация" loading="lazy"><span class="picture-tag">${esc(categoryName(s.category))}</span><span class="picture-arrow">${icon('arrow')}</span></a><div class="service-body"><a href="#/services/${s.id}"><h3>${esc(s.title)}</h3></a><p>${esc(s.desc)}</p><div class="service-meta">${icon('clock')} ${esc(s.duration||minutes(s.durationMinutes))}<span>·</span>${icon('pin')} ${esc(s.city)}</div><div class="service-price"><div><small>от </small><strong>${money(s.price)}</strong></div><span class="rating">${s.reviews?`${icon('star')} ${Number(s.rating).toFixed(1)} <span class="muted">(${s.reviews})</span>`:'Пока без отзывов'}</span></div></div></article>`;
+export function card(s, area = 40) {
+  const url = `#/services/${s.id}?area=${area}`;
+  return `<article class="offer">
+    <a href="${url}" class="offer-name">
+      <span>${esc(s.provider || 'Клинер')} · ${esc(s.city)}${s.demo?' · Демо':''}</span>
+      <h3>${esc(s.title)}</h3>
+      <p>${esc(s.desc)}</p>
+    </a>
+    <a class="offer-price" href="${url}">
+      <strong>${money(s.total ?? s.price)}</strong>
+      <span>${area} м² · ${minutes(s.lengthMinutes ?? s.durationMinutes)}</span>
+      ${s.reviews ? `<span>${icon('star')} ${Number(s.rating).toFixed(1)} (${s.reviews})</span>` : ''}
+    </a>
+    ${favoriteButton(s.id)}
+  </article>`;
 }

@@ -48,6 +48,7 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Маршрут не найден')));
 
+app.use(require('./routes/discovery'));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Единый обработчик ошибок
