@@ -48,13 +48,36 @@ export function confirmAction(title,message,onConfirm,{danger=false}={}) {
   $('#confirm-button',el).onclick=async e=>{e.currentTarget.disabled=true;try{await onConfirm();closeDialog();}catch(error){$('.form-error',el).textContent=error.message;$('#confirm-button',el).disabled=false;}};
 }
 export function formError(form,error){const el=$('.form-error',form);if(el)el.textContent=error.message;else toast(error.message,true);}
+// Pick from local assets only. The same offer keeps its photo across filters and pages.
+function coverName({category, title, id}) {
+  if (category === 'windows' || /окн|витрин/i.test(title)) return 'windows';
+  if (category === 'office' || /офис|переговорн/i.test(title)) return 'office';
+  if (/заселени|переезд|ремонт/i.test(title)) return 'move';
+  if (/влажн/i.test(title)) return 'floor';
+  if (/кухн/i.test(title)) return 'kitchen';
+  if (/vip/i.test(title)) return 'lounge';
+  if (/студи/i.test(title)) return id % 3 === 1 ? 'floor' : 'studio';
+  if (category === 'general') return ['kitchen', 'bath', 'dust'][id % 3];
+  return ['studio', 'floor', 'lounge', 'dust'][id % 4];
+}
+
+export function serviceCover(service, detail = false) {
+  const base = `/assets/covers/${coverName(service)}`;
+  const sizes = detail ? '(max-width: 800px) 95vw, 740px' : '(max-width: 600px) 94vw, 190px';
+  return `<img class="service-cover" src="${base}.webp" srcset="${base}.webp 480w, ${base}-large.webp 1200w"
+    sizes="${sizes}" width="480" height="320" alt="" decoding="async"${detail ? '' : ' loading="lazy"'}>`;
+}
+
 export function card(s, area = 40) {
   const url = `#/services/${s.id}?area=${area}`;
   return `<article class="offer">
     <a href="${url}" class="offer-name">
-      <span>${esc(s.provider || 'Клинер')} · ${esc(s.city)}${s.demo?' · Демо':''}</span>
-      <h3>${esc(s.title)}</h3>
-      <p>${esc(s.desc)}</p>
+      ${serviceCover(s)}
+      <div>
+        <span>${esc(s.provider || 'Клинер')} · ${esc(s.city)}${s.demo?' · Демо':''}</span>
+        <h3>${esc(s.title)}</h3>
+        <p>${esc(s.desc)}</p>
+      </div>
     </a>
     <a class="offer-price" href="${url}">
       <strong>${money(s.total ?? s.price)}</strong>
