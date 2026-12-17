@@ -20,6 +20,7 @@ header {border-bottom:1px solid var(--line)}
 .btn,.header-actions>.btn {border-radius:10px}
 .btn:not(.secondary):not(.light):not(.danger) {box-shadow:none}
 .estimate {display:grid;grid-template-columns:1.12fr 1fr;gap:6%;align-items:center;padding:56px 0}
+.welcome-photo {display:block;width:100%;height:clamp(116px,11vw,154px);object-fit:cover;border-radius:10px 32px 10px 10px;margin-bottom:22px}
 .opening h1 {font:600 clamp(48px,5.1vw,75px)/1.03 "Segoe UI",Arial,sans-serif;letter-spacing:-.058em;margin:18px 0 22px}
 .opening em {color:var(--green);font:italic normal 1.06em/1 Georgia,serif}
 .opening>p:not(.locality) {font-size:17px;max-width:430px;line-height:1.6;margin-bottom:23px}
@@ -83,6 +84,26 @@ header {border-bottom:1px solid var(--line)}
 .company-directory article h3 {font-size:21px}
 .company-directory article a {color:var(--green);overflow-wrap:anywhere}
 .company-directory .btn {margin-top:28px}
+.training-orders {border-left:3px solid #b1c7e7;padding-left:14px;margin-top:26px}
+.training-orders>h3,.commission-group h4 {margin:0 0 14px}
+.daily-report>p,.commission-group>p {margin:8px 0;font-size:14px}
+.commission-group {margin:25px 0 32px}
+.commission-total {display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 16px;background:#e6eef9;border-radius:10px;margin-bottom:10px}
+.commission-total strong {font-size:21px;white-space:nowrap;color:var(--green)}
+.commission-table td {font-size:14px}
+.commission-table td:nth-last-child(-n+2),.commission-table th:nth-last-child(-n+2) {text-align:right;white-space:nowrap}
+.commission-table td:nth-child(2) {min-width:185px;overflow-wrap:anywhere}
+.commission-table td p {font-size:13px;margin-top:4px}
+.commission-table s {color:var(--muted)}
+@media(max-width:700px){
+  .commission-table thead {display:none}
+  .commission-table tr {display:grid;grid-template-columns:1fr auto;padding:12px;border-bottom:1px solid var(--line);gap:8px}
+  .commission-table tr td {padding:0;border:0}
+  .commission-table tr td:nth-child(2) {grid-area:2/1/3/3;min-width:0}
+  .commission-table tr td:nth-child(3) {grid-area:1/2;text-align:right}
+  .commission-table tr td:nth-child(4) {text-align:left}
+  .commission-table tr td:last-child::before {content:'Комиссия ';color:var(--muted);font-size:12px}
+}
 .metrics {max-width:740px;padding:10px 0}
 .metrics dl>div {display:flex;gap:14px;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}
 .metrics dd {margin:0;font-weight:bold;white-space:nowrap}
@@ -108,6 +129,7 @@ header {border-bottom:1px solid var(--line)}
   .container {width:calc(100% - 34px)}
   .header-inner {height:68px}
   .estimate {grid-template-columns:1fr;padding:28px 0 36px;gap:22px}
+  .welcome-photo {height:clamp(90px,26vw,130px);margin-bottom:15px}
   .opening h1 {font-size:clamp(41px,10vw,58px);margin:10px 0 14px}
   .opening>p:not(.locality) {font-size:15px;margin-bottom:12px}
   .locality,.plain-link {font-size:14px}
@@ -126,6 +148,10 @@ header {border-bottom:1px solid var(--line)}
   .company-directory {padding:28px 0 45px}
   .page-heading h1,.detail-main h1 {font-size:32px}
   .dashboard-tabs {gap:17px}
+  .dashboard-top {flex-direction:column;align-items:flex-start;gap:12px}
+  .dashboard-top h1 {overflow-wrap:anywhere}
+  .header-actions>a.account-shortcut {font-size:0;gap:0;padding:7px;width:36px;min-height:36px}
+  .header-actions>a.account-shortcut .icon {width:18px;height:18px}
   .catalog-layout,.detail-layout {grid-template-columns:minmax(0,1fr)}
   .filter-panel {position:static}
   .results-top {flex-wrap:wrap}

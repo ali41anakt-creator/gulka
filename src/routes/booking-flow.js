@@ -1,3 +1,4 @@
+const { contactPhone } = require('../phone');
 const router = require('express').Router();
 const db = require('../db');
 const { HttpError, wrap, str, id } = require('../utils');
@@ -20,8 +21,7 @@ async function notification(client, userId, bookingId, type, message) {
 router.post('/', authRequired, requireRole('user'), wrap(async (req,res) => {
   const serviceId = id(req.body.serviceId);
   const address = str(req.body.address, { min:8,max:250,field:'Адрес' });
-  const phone = str(req.body.phone || req.user.phone || '', { min:10,max:30,field:'Телефон' });
-  if (!/^[+\d ()-]+$/.test(phone) || phone.replace(/\D/g,'').length < 10) throw new HttpError(400,'Некорректный телефон');
+  const phone = contactPhone(req.body.phone || req.user.phone, req.user);
   const comment = str(req.body.comment || '', { max:500,field:'Комментарий' });
   const when = new Date(req.body.scheduledAt);
   if (Number.isNaN(+when)) throw new HttpError(400,'Некорректная дата');

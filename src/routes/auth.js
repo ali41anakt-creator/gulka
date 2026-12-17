@@ -1,3 +1,4 @@
+const { contactPhone } = require('../phone');
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -30,7 +31,7 @@ router.post('/register', wrap(async (req, res) => {
   if (password.length < 10 || Buffer.byteLength(password, 'utf8') > 72) {
     throw new HttpError(400, 'Пароль: минимум 10 символов, максимум 72 байта');
   }
-  const phone = str(req.body.phone ?? '', { max: 30, field: 'Телефон' }) || null;
+  const phone = contactPhone(req.body.phone);
   const city = str(req.body.city || 'Алматы', { min: 2, max: 60, field: 'Город' });
   // Администратором при регистрации стать нельзя
   const role = req.body.role === 'master' ? 'master' : 'user';
@@ -67,8 +68,7 @@ router.post('/logout', authRequired, wrap(async (req, res) => {
 }));
 router.patch('/me', authRequired, wrap(async (req, res) => {
   const name = str(req.body.name, { min: 2, max: 80, field: 'Имя' });
-  const phone = str(req.body.phone, { min: 10, max: 30, field: 'Телефон' });
-  if (!/^[+\d ()-]+$/.test(phone)) throw new HttpError(400, 'Некорректный телефон');
+  const phone = contactPhone(req.body.phone, req.user);
   const bio = str(req.body.bio || '', { max: 500, field: 'О себе' });
   const { rows } = await db.query(
     'UPDATE users SET name=$1,phone=$2,bio=$3 WHERE id=$4 AND deleted_at IS NULL RETURNING *', [name,phone,bio,req.user.id]);

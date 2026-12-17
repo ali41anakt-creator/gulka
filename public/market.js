@@ -24,6 +24,7 @@ export function intro() {
   return `<div class="container">
     <section class="estimate">
       <div class="opening">
+        <img class="welcome-photo" src="/assets/welcome-600.webp" srcset="/assets/welcome-600.webp 600w, /assets/welcome-1200.webp 1200w" sizes="(max-width:760px) 92vw, 550px" width="600" height="200" fetchpriority="high" alt="">
         <p class="locality">${icon('pin')} ${esc([...new Set(state.services.map(s=>s.city))].join(', ') || 'Алматы')}</p>
         <h1>Сколько стоит<br>ваша <em>уборка?</em></h1>
         <p>Сравните предложения независимых клинеров и выберите свободное время. Оплата исполнителю после уборки.</p>
@@ -86,7 +87,7 @@ export function analytics(metrics) {
     ['Отмечены оплаченными',metrics.paid],['Сумма по отметкам об оплате',money(metrics.volume)],
     ['Новые отзывы',metrics.reviews]];
   return `<section class="metrics"><h2>За последние 30 дней</h2>
-    <p>Заказы сгруппированы по дате создания. Оплату отмечает исполнитель или администратор. Демо исключено из расчётов.</p>
+    <p>Заказы сгруппированы по дате создания. Оплату отмечает исполнитель или администратор. В расчёт входят только рабочие заказы.</p>
     <dl>${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    <p>Демозаказы за всё время — ${metrics.demoOrders}.</p></section>`;
+    <p>Учебные заказы за всё время — ${metrics.demoOrders}.</p></section>`;
 }

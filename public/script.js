@@ -21,7 +21,7 @@ async function refreshData(){
   const banner=$('#demo-banner');
   banner.hidden=!(state.settings.demo || state.user?.demo);
   banner.className='demo-banner';
-  banner.textContent='Демо · Учебные услуги и заказы. Оплата и выезд не выполняются.';
+  banner.textContent='Учебный режим · Без оплаты и выезда клинера.';
 }
 function bindCatalog(params){
   const form=$('#filters');$('#min-rating').value=params.get('minRating')||'';

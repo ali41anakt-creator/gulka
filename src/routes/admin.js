@@ -3,7 +3,27 @@ const db = require('../db');
 const { HttpError, wrap, id, str } = require('../utils');
 const { authRequired, requireRole } = require('../middleware/auth');
 
+const { COMMISSION_PERCENT, commissionFor } = require('../wallet');
 router.use(authRequired, requireRole('admin'));
+
+// A daily estimate is independent of wallet debits, refunds and settlement.
+router.get('/commissions', wrap(async (_req, res) => {
+  const { rows } = await db.query(`
+    WITH period AS (SELECT (now() AT TIME ZONE 'Asia/Almaty')::date AS day)
+    SELECT p.day::text AS day, b.id, b.is_demo AS demo, b.status, b.price,
+      to_char(b.created_at AT TIME ZONE 'Asia/Almaty','HH24:MI') AS time,
+      coalesce(b.service_title, s.title) AS title, m.name AS provider
+    FROM period p LEFT JOIN bookings b
+      ON b.created_at >= (p.day::timestamp AT TIME ZONE 'Asia/Almaty')
+      AND b.created_at < ((p.day + 1)::timestamp AT TIME ZONE 'Asia/Almaty')
+    LEFT JOIN services s ON s.id=b.service_id
+    LEFT JOIN users m ON m.id=b.master_id
+    ORDER BY b.created_at DESC, b.id DESC`);
+  const orders = rows.filter(r => r.id != null).map(({day, ...r}) => ({
+    ...r, estimateMinor: commissionFor(r.price)
+  }));
+  res.json({ day: rows[0].day, percent: COMMISSION_PERCENT, orders });
+}));
 
 router.get('/stats', wrap(async (_req, res) => {
   const [users, services, bookings, revenue] = await Promise.all([
@@ -38,6 +58,8 @@ router.get('/analytics', wrap(async (_req, res) => {
 router.get('/users', wrap(async (_req, res) => {
   const { rows } = await db.query(
     `SELECT id, is_demo AS demo, name, email, phone, city, bio, role, verification_status AS "verificationStatus",
+            (nullif(phone,'') IS NOT NULL AND NOT is_demo AND
+             count(*) FILTER (WHERE NOT is_demo) OVER (PARTITION BY phone)>1) AS "sharedPhone",
             created_at AS "createdAt" FROM users WHERE deleted_at IS NULL ORDER BY id`);
   res.json(rows);
 }));

@@ -1,4 +1,4 @@
-import { $, api, confirmAction, dateLabel, empty, formError, icon, money, toast } from './lib.js';
+import { $, esc, statusLabel, api, confirmAction, dateLabel, empty, formError, icon, money, toast } from './lib.js';
 
 export const walletMoney = minor => money(Number(minor) / 100);
 
@@ -52,14 +52,47 @@ export function walletPanel(wallet) {
     </section>`;
 }
 
-export function commissionPanel(summary) {
+function dailyGroup(orders, training, percent) {
+  const rows = orders.filter(o => o.demo === training);
+  if (!rows.length && training) return '';
+  const valid = rows.filter(o => o.status !== 'cancelled');
+  const total = valid.reduce((sum, o) => sum + o.estimateMinor, 0);
+  return `<section class="commission-group">
+    <h4>${training ? 'Учебные заказы' : 'Заказы клиентов'} · ${rows.length}</h4>
+    ${rows.length ? `<div class="commission-total">
+      <span>Расчёт без отмен · ${valid.length} из ${rows.length}</span>
+      <strong>${walletMoney(total)}</strong></div>
+      <div class="table-wrap"><table class="manage-table commission-table">
+        <thead><tr><th>Заказ</th><th>Услуга и клинер</th><th>Статус</th><th>Стоимость</th><th>${percent}%</th></tr></thead>
+        <tbody>${rows.map(o => `<tr>
+          <td><strong>№${o.id}</strong><p>${esc(o.time)}</p></td>
+          <td>${esc(o.title || 'Уборка')}<p>${esc(o.provider || 'Не назначен')}</p></td>
+          <td>${esc(statusLabel[o.status])}</td><td>${money(o.price)}</td>
+          <td>${o.status === 'cancelled' ? `<s>${walletMoney(o.estimateMinor)}</s><p>0 ₸</p>` : `<strong>${walletMoney(o.estimateMinor)}</strong>`}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : '<p>Сегодня заказов пока нет.</p>'}
+  </section>`;
+}
+
+export function commissionPanel({ day, percent, orders }, summary) {
+  return `<section class="daily-report">
+    <h3>Комиссии за сегодня · ${percent}%</h3>
+    <p>По дате создания заказов · ${esc(day.split('-').reverse().join('.'))} · Алматы</p>
+    <p>Расчёт предварительный. Отменённые заказы исключены из суммы. Списания с баланса показаны отдельно.</p>
+    ${dailyGroup(orders, false, percent)}
+    ${dailyGroup(orders, true, percent)}
+    ${summary ? walletSummary(summary) : '<p>Списание с баланса отключено.</p>'}
+  </section>`;
+}
+
+function walletSummary(summary) {
   const metrics = [
     ['Комиссия с выполненных заказов', summary.earned],
     ['Комиссия по активным заказам', summary.reserved],
     ['Всего пополнено', summary.topups],
     ['Доступно на счетах клинеров', summary.balances],
   ];
-  return `<section><h3>${summary.demo ? 'Тестовые комиссии' : 'Комиссии CleanLink'}</h3>
+  return `<section><h3>${summary.demo ? 'Тестовый баланс · за всё время' : 'Операции по балансу · за всё время'}</h3>
     <div class="stats">${metrics.map(([label, amount]) => `<div class="stat"><p>${label}</p><strong>${walletMoney(amount)}</strong></div>`).join('')}</div>
   </section>`;
 }

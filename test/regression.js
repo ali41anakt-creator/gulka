@@ -48,9 +48,30 @@ async function main(){
   await check('Client cannot access admin users',async()=>assert.equal((await call('GET','/admin/users',null,client)).status,403));
   await check('Cookie mutations require CSRF token',async()=>assert.equal((await call('PATCH','/auth/me',{},client,{'X-CSRF-Token':''})).status,403));
   await check('Cross-origin mutation rejected',async()=>assert.equal((await call('POST','/auth/login',{},null,{Origin:'https://untrusted.example'})).status,403));
-  await check('Cannot register admin role',async()=>{const r=await call('POST','/auth/register',{name:'New User',email:'new@test.local',password:'Testing2026!',role:'admin'});assert.equal(r.status,201);assert.equal(r.data.user.role,'user');});
+  await check('Cannot register admin role',async()=>{const r=await call('POST','/auth/register',{name:'New User',email:'new@test.local',phone:'8 (707) 100-20-30',password:'Testing2026!',role:'admin'});assert.equal(r.status,201);assert.equal(r.data.user.role,'user');});
   await check('Weak password rejected',async()=>assert.equal((await call('POST','/auth/register',{name:'New User',email:'weak@test.local',password:'123'})).status,400));
-  await check('Duplicate email rejected',async()=>assert.equal((await call('POST','/auth/register',{name:'New User',email:'new@test.local',password:'Testing2026!'})).status,409));
+  await check('Duplicate email rejected',async()=>assert.equal((await call('POST','/auth/register',{name:'New User',email:'new@test.local',phone:'7071002030',password:'Testing2026!'})).status,409));
+  await check('Registration normalizes local numbers and rejects invalid codes', async()=>{
+    const r=await db.query("SELECT phone FROM users WHERE email='new@test.local'");
+    assert.equal(r.rows[0].phone,'+77071002030');
+    for(const phone of ['+7 000 999 99 99','7++12345678','', '+77012345'])
+      assert.equal((await call('POST','/auth/register',{name:'New User',email:'bad-phone@test.local',password:'Testing2026!',phone})).status,400);
+    assert.equal((await call('PATCH','/auth/me',{name:'Client',phone:'+7 000 999 99 99'},client)).status,400);
+    const {contactPhone}=require('../src/phone');
+    assert.equal(contactPhone('‪+7 707 100 2030‬'),'+77071002030');
+    const masked=contactPhone('7071002030',{is_demo:true});
+    assert.equal(masked,'+7 707 ••• 20 30');
+    assert.equal(contactPhone(masked,{is_demo:true,phone:masked}),masked);
+    assert.throws(()=>contactPhone(masked));
+  });
+  await check('Empty daily commissions report is restricted to administrators',async()=>{
+    assert.equal((await call('GET','/admin/commissions',null,client)).status,403);
+    assert.equal((await call('GET','/admin/commissions',null,master)).status,403);
+    const report=await call('GET','/admin/commissions',null,admin);
+    assert.equal(report.status,200);
+    assert.deepEqual(report.data.orders,[]);
+    assert.equal(report.data.percent,10);
+  });
   const day=new Date(Date.now()+5*3600000+3*86400000).toISOString().slice(0,10);
   const availability=(await call('GET',`/services/${serviceId}/availability?day=${day}&area=60&extras=oven`)).data;
   await check('Server computes area and extras price',async()=>{assert.equal(availability.quote.total,9000);assert.equal(availability.quote.duration,180);assert(availability.slots.length>0);});
@@ -58,9 +79,25 @@ async function main(){
   await check('Unknown extra rejected',async()=>assert.equal((await call('GET',`/services/${serviceId}/availability?day=${day}&area=40&extras=evil`)).status,400));
   const payload={serviceId,scheduledAt:availability.slots[0].startsAt,area:60,extras:['oven'],expectedTotal:9000,address:'Тестовая улица, дом 10',phone:'+7 700 000 00 00',comment:'Тест'};
   await check('Price tampering rejected',async()=>assert.equal((await call('POST','/bookings',{...payload,expectedTotal:1},client)).status,409));
+  await check('Orders reject invalid phones',async()=>assert.equal((await call('POST','/bookings',{...payload,phone:'+7 000 000 00 00'},client)).status,400));
   const concurrent=await Promise.all([call('POST','/bookings',payload,client),call('POST','/bookings',payload,client)]);
   await check('Concurrent booking: one succeeds, one conflicts',async()=>assert.deepEqual(concurrent.map(x=>x.status).sort(),[201,409]));
   const bid=concurrent.find(x=>x.status===201).data.id;
+  await check('Daily commissions use creation in Almaty and include cancelled training orders',async()=>{
+    const inserted=await db.query(`INSERT INTO bookings (service_id,user_id,master_id,address,price,status,scheduled_at,is_demo,created_at)
+      SELECT $1,$2,$3,'Test address',12345,'cancelled',now()-interval '7 days',true,
+        ((now() AT TIME ZONE 'Asia/Almaty')::date + offset_days)::timestamp AT TIME ZONE 'Asia/Almaty'
+      FROM unnest(ARRAY[-1,0,1]) AS t(offset_days) RETURNING id`,[serviceId,users.client,users.master]);
+    try {
+      const {data}=await call('GET','/admin/commissions',null,admin);
+      assert.equal(data.orders.length,2);
+      assert.equal(data.orders.find(o=>o.id===bid).estimateMinor,90000);
+      const demo=data.orders.find(o=>o.demo);
+      assert.equal(demo.status,'cancelled');
+      assert.equal(demo.time,'00:00');
+      assert.equal(demo.estimateMinor,123450);
+    } finally { await db.query('DELETE FROM bookings WHERE id=ANY($1)',[inserted.rows.map(o=>o.id)]); }
+  });
   await check('Overlapping interval rejected',async()=>assert.equal((await call('POST','/bookings',{...payload,scheduledAt:availability.slots[1].startsAt},client)).status,409));
   await check('Other master cannot change booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},other)).status,403));
   await check('Assigned master confirms booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},master)).status,200));
