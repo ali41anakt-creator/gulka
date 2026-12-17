@@ -2,7 +2,6 @@ import {favoriteButton} from './favorites.js';
 export const state = { user:null, csrf:'', categories:[], services:[], settings:{extras:[]}, notifications:[] };
 export const $ = (selector, parent=document) => parent.querySelector(selector);
 export const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const displayPhone = phone => /^(7|8)000/.test((phone || '').replace(/\D/g,'')) ? '' : (phone || '').replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, '+7 $1 $2 $3 $4');
 export const money = value => `${Number(value || 0).toLocaleString('ru-RU')} ₸`;
 export const minutes = value => `${Math.floor(value / 60) ? Math.floor(value / 60)+' ч' : ''}${value % 60 ? ' '+value % 60+' мин' : ''}`.trim();
 export const dateLabel = value => new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Almaty'}).format(new Date(value));

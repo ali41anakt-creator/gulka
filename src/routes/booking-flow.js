@@ -10,7 +10,6 @@ const SELECT = `SELECT b.id,b.is_demo AS demo,b.status,b.scheduled_at AS "schedu
   b.duration_minutes AS "durationMinutes",b.payment_method AS "paymentMethod",b.payment_status AS "paymentStatus",
   b.created_at AS "createdAt",b.service_id AS "serviceId",COALESCE(b.service_title,s.title) AS "serviceTitle",
   s.category_id AS "categoryId",b.master_id AS "masterId",u.name AS "clientName",
-  CASE WHEN u.deleted_at IS NULL THEN COALESCE(NULLIF(b.phone,''),u.phone) END AS "clientPhone",
   m.name AS "masterName",b.area,b.extras,
   EXISTS(SELECT 1 FROM reviews r WHERE r.service_id=b.service_id AND r.user_id=b.user_id) AS "hasReview"
   FROM bookings b JOIN services s ON s.id=b.service_id JOIN users u ON u.id=b.user_id LEFT JOIN users m ON m.id=b.master_id`;
@@ -58,15 +57,13 @@ router.get('/incoming',authRequired,requireRole('master','admin'),wrap(async(req
   const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC`,admin?[]:[req.user.id]);
   for (const booking of rows) {
     const mode = modeFor(booking.masterId, booking.demo);
-    if (!mode) continue;
-    if (booking.status === 'pending') {
+    if (mode && booking.status === 'pending') {
       booking.commissionMinor = commissionFor(booking.price);
       booking.demoCommission = mode === 'demo';
     }
     if (!admin && ['pending', 'cancelled'].includes(booking.status)) {
       booking.address = null;
       booking.clientName = null;
-      booking.clientPhone = null;
       booking.comment = '';
     }
   }

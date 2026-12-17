@@ -10,7 +10,8 @@ const visible = `FROM services s JOIN users m ON m.id=s.master_id
   WHERE s.is_active AND s.deleted_at IS NULL AND m.deleted_at IS NULL
     AND m.verification_status='verified' AND NOT m.is_demo`;
 
-const escapeHtml = value => String(value).replace(/[&<>"']/g,
+const { withoutContacts } = require('../privacy');
+const escapeHtml = value => withoutContacts(String(value)).replace(/[&<>"']/g,
   ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
 
 router.get('/sitemap.xml', wrap(async (_req, res) => {

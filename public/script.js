@@ -21,7 +21,7 @@ async function refreshData(){
   const banner=$('#demo-banner');
   banner.hidden=!(state.settings.demo || state.user?.demo);
   banner.className='demo-banner';
-  banner.textContent='Учебный режим · Без оплаты и выезда клинера.';
+  banner.textContent='Симуляция заказа · Без оплаты и выезда клинера.';
 }
 function bindCatalog(params){
   const form=$('#filters');$('#min-rating').value=params.get('minRating')||'';
@@ -62,7 +62,7 @@ async function route(){
     else if(/^\/services\/\d+$/.test(path))html=detail(await api('/services/'+path.split('/')[2]),params);
     else if(path==='/contacts')html=contacts();
     else if(path==='/favorites')html=favorites();
-    else if(path==='/account')html=await dashboard(params.get('tab')||'orders');
+    else if(path==='/account')html=await dashboard(params.get('tab')||'orders',params.get('day'));
     else if(path==='/about'||path==='/terms'||path==='/privacy')html=info(path.slice(1));
     else if(path==='/how')html=`<div class="container section">${how()}</div>`;
     else if(path==='/faq')html=`<div class="container">${faq()}</div>`;

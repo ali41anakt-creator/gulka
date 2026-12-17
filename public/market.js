@@ -1,18 +1,18 @@
 import {state, $, esc, money, icon, card, empty} from './lib.js';
 
 const directory = [
-  ['ClaudeLux', 'claudelux.kz', 'claudelux', '+7 707 410 56 10'],
-  ['Ocean Cleaning', 'www.ocean-cleaning.kz', 'ocean__cleeaning', '+7 747 884 68 07'],
-  ['Brilliance Cleaning', 'www.brilliancecleaning.kz', 'brilliance_cleaning_almaty', '+7 701 930 33 35'],
-  ['Cleanface', 'cleanface.kz', 'cleanface_kz', '+7 708 624 30 05']
+  ['ClaudeLux', 'claudelux.kz', 'claudelux'],
+  ['Ocean Cleaning', 'www.ocean-cleaning.kz', 'ocean__cleeaning'],
+  ['Brilliance Cleaning', 'www.brilliancecleaning.kz', 'brilliance_cleaning_almaty'],
+  ['Cleanface', 'cleanface.kz', 'cleanface_kz']
 ];
 
 export function contacts() {
   return `<section class="container company-directory">
     <h1>Клининговые компании Алматы</h1>
-    <p>Контакты с сайтов компаний. Условия и оплату вы согласуете напрямую с компанией. Такие заказы проходят вне CleanLink.</p>
-    ${directory.map(([name, site, profile, phone]) => `<article>
-      <h3>${name}</h3><a href="tel:${phone.replaceAll(' ','')}">${phone}</a>
+    <p>Условия и оплату вы согласуете напрямую с компанией. Такие заказы проходят вне CleanLink.</p>
+    ${directory.map(([name, site, profile]) => `<article>
+      <h3>${name}</h3>
       <a href="https://www.instagram.com/${profile}/" target="_blank" rel="noopener noreferrer">@${profile}</a>
       <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${icon('arrow')}</a>
     </article>`).join('')}
@@ -89,5 +89,5 @@ export function analytics(metrics) {
   return `<section class="metrics"><h2>За последние 30 дней</h2>
     <p>Заказы сгруппированы по дате создания. Оплату отмечает исполнитель или администратор. В расчёт входят только рабочие заказы.</p>
     <dl>${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    <p>Учебные заказы за всё время — ${metrics.demoOrders}.</p></section>`;
+    <p>Смоделированные заказы за всё время — ${metrics.demoOrders}.</p></section>`;
 }

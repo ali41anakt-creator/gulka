@@ -16,7 +16,7 @@ function sessionResponse(res, user, status = 200) {
 }
 
 const publicUser = (u) => ({
-  id: u.id, name: u.name, email: u.email, phone: u.phone, city: u.city,
+  id: u.id, name: u.name, hasPhone: Boolean(u.phone), city: u.city,
   bio: u.bio, role: u.role, demo: Boolean(u.is_demo), verificationStatus: u.verification_status,
 });
 
@@ -41,7 +41,7 @@ router.post('/register', wrap(async (req, res) => {
     const { rows } = await db.query(
       `INSERT INTO users (name, email, phone, city, password_hash, role, verification_status)
        VALUES ($1,$2,$3,$4,$5,$6,$7)
-       RETURNING id, name, email, phone, city, bio, role, verification_status`,
+       RETURNING id, name, phone, city, bio, role, verification_status`,
       [name, email, phone, city, hash, role, role === 'master' ? 'pending' : 'not_required']);
     sessionResponse(res, rows[0], 201);
   } catch (e) {
@@ -68,10 +68,10 @@ router.post('/logout', authRequired, wrap(async (req, res) => {
 }));
 router.patch('/me', authRequired, wrap(async (req, res) => {
   const name = str(req.body.name, { min: 2, max: 80, field: 'Имя' });
-  const phone = contactPhone(req.body.phone, req.user);
+  const phone = req.body.phone == null || req.body.phone === '' ? null : contactPhone(req.body.phone, req.user);
   const bio = str(req.body.bio || '', { max: 500, field: 'О себе' });
   const { rows } = await db.query(
-    'UPDATE users SET name=$1,phone=$2,bio=$3 WHERE id=$4 AND deleted_at IS NULL RETURNING *', [name,phone,bio,req.user.id]);
+    'UPDATE users SET name=$1,phone=COALESCE($2,phone),bio=$3 WHERE id=$4 AND deleted_at IS NULL RETURNING id,name,phone,city,bio,role,is_demo,verification_status', [name,phone,bio,req.user.id]);
   if (!rows[0]) throw new HttpError(401, 'Пользователь не найден');
   res.json({ user: publicUser(rows[0]) });
 }));

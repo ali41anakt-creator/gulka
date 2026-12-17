@@ -58,7 +58,7 @@ function dailyGroup(orders, training, percent) {
   const valid = rows.filter(o => o.status !== 'cancelled');
   const total = valid.reduce((sum, o) => sum + o.estimateMinor, 0);
   return `<section class="commission-group">
-    <h4>${training ? 'Учебные заказы' : 'Заказы клиентов'} · ${rows.length}</h4>
+    <h4>${training ? 'Смоделированные заказы' : 'Заказы клиентов'} · ${rows.length}</h4>
     ${rows.length ? `<div class="commission-total">
       <span>Расчёт без отмен · ${valid.length} из ${rows.length}</span>
       <strong>${walletMoney(total)}</strong></div>
@@ -66,18 +66,21 @@ function dailyGroup(orders, training, percent) {
         <thead><tr><th>Заказ</th><th>Услуга и клинер</th><th>Статус</th><th>Стоимость</th><th>${percent}%</th></tr></thead>
         <tbody>${rows.map(o => `<tr>
           <td><strong>№${o.id}</strong><p>${esc(o.time)}</p></td>
-          <td>${esc(o.title || 'Уборка')}<p>${esc(o.provider || 'Не назначен')}</p></td>
+          <td>${esc(o.title || 'Уборка')}<p>${esc(o.provider || 'Не назначен')}</p><p>Уборка · ${esc(o.appointment)}</p></td>
           <td>${esc(statusLabel[o.status])}</td><td>${money(o.price)}</td>
           <td>${o.status === 'cancelled' ? `<s>${walletMoney(o.estimateMinor)}</s><p>0 ₸</p>` : `<strong>${walletMoney(o.estimateMinor)}</strong>`}</td>
         </tr>`).join('')}</tbody>
-      </table></div>` : '<p>Сегодня заказов пока нет.</p>'}
+      </table></div>` : '<p>За эту дату заказов нет.</p>'}
   </section>`;
 }
 
 export function commissionPanel({ day, percent, orders }, summary) {
   return `<section class="daily-report">
-    <h3>Комиссии за сегодня · ${percent}%</h3>
-    <p>По дате создания заказов · ${esc(day.split('-').reverse().join('.'))} · Алматы</p>
+    <h3>Комиссии · ${percent}%</h3>
+    <div class="commission-date"><label for="commission-date">Дата создания · Алматы</label>
+      <input type="date" id="commission-date" value="${esc(day)}">
+      <a class="plain-link" href="#/account?tab=wallet">Сегодня</a>
+    </div>
     <p>Расчёт предварительный. Отменённые заказы исключены из суммы. Списания с баланса показаны отдельно.</p>
     ${dailyGroup(orders, false, percent)}
     ${dailyGroup(orders, true, percent)}

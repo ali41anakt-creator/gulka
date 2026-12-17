@@ -33,6 +33,25 @@ async function main(){
     VALUES($1,1,'Тестовая уборка',5000,100,120,'2 часа','["Полы"]') RETURNING id`,[users.master])).rows[0].id;
   const app=require('../src/app');server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});base=`http://127.0.0.1:${server.address().port}`;
   const admin=await login('admin@test.local'),master=await login('master@test.local'),other=await login('other@test.local'),client=await login('client@test.local');
+  await check('Sessions, saved profiles and staff lists never return contact fields',async()=>{
+    for(const session of [admin,client,master]){
+      const me=(await call('GET','/auth/me',null,session)).data.user;
+      for(const person of [session.user,me]) {
+        assert(!('email' in person || 'phone' in person));
+        assert.equal(person.hasPhone,true);
+      }
+    }
+    const people=(await call('GET','/admin/users',null,admin)).data;
+    assert(people.length && people.every(p=>!('email' in p || 'phone' in p || 'sharedPhone' in p)));
+    const result=await call('PATCH','/auth/me',{name:'client',phone:''},client);
+    assert.equal(result.status,200);
+    assert(!('phone' in result.data.user || 'email' in result.data.user));
+    const {rows:[row]}=await db.query('SELECT phone FROM users WHERE id=$1',[users.client]);
+    assert.equal(row.phone,'+7 700 000 00 00');
+    const {privateResponse}=require('../src/privacy');
+    const included=privateResponse('included',['Тел. 8 (707) 100-20-30, office@example.org','Цена 12 000 ₸']);
+    assert.deepEqual(included,['Тел. [номер скрыт], [почта скрыта]','Цена 12 000 ₸']);
+  });
   await check('PostgreSQL health',async()=>assert.equal((await call('GET','/health')).data.db,'up'));
   await check('Public service excludes account secrets',async()=>{const r=await call('GET','/services/'+serviceId);assert.equal(r.status,200);assert(!/password|email|token_version|clientPhone/i.test(JSON.stringify(r.data)));});
   const expiredToken=jwt.sign({sub:users.client,ver:0},require('../src/config').jwtSecret,{expiresIn:-1});
@@ -71,6 +90,7 @@ async function main(){
     assert.equal(report.status,200);
     assert.deepEqual(report.data.orders,[]);
     assert.equal(report.data.percent,10);
+    assert.equal((await call('GET','/admin/commissions?day=2026-02-30',null,admin)).status,400);
   });
   const day=new Date(Date.now()+5*3600000+3*86400000).toISOString().slice(0,10);
   const availability=(await call('GET',`/services/${serviceId}/availability?day=${day}&area=60&extras=oven`)).data;
@@ -95,12 +115,23 @@ async function main(){
       const demo=data.orders.find(o=>o.demo);
       assert.equal(demo.status,'cancelled');
       assert.equal(demo.time,'00:00');
+      assert.match(demo.appointment,/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
+      const picked=await call('GET','/admin/commissions?day='+data.day,null,admin);
+      assert.deepEqual(picked.data,data);
       assert.equal(demo.estimateMinor,123450);
     } finally { await db.query('DELETE FROM bookings WHERE id=ANY($1)',[inserted.rows.map(o=>o.id)]); }
   });
   await check('Overlapping interval rejected',async()=>assert.equal((await call('POST','/bookings',{...payload,scheduledAt:availability.slots[1].startsAt},client)).status,409));
   await check('Other master cannot change booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},other)).status,403));
   await check('Assigned master confirms booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},master)).status,200));
+  await check('Confirmed order phone is private for every role',async()=>{
+    for(const who of [admin,client,master]) {
+      const data=(await call('GET',who===client?'/bookings/my':'/bookings/incoming',null,who)).data;
+      const item=data.find(x=>x.id===bid);
+      assert(item && !('clientPhone' in item || 'phone' in item || 'email' in item));
+      assert.equal(item.address,payload.address);
+    }
+  });
   await check('Admin cannot delete a client or cleaner with an active order', async () => {
     for (const uid of [users.client, users.master]) {
       assert.equal((await call('DELETE', `/admin/users/${uid}`, null, admin)).status, 409);
@@ -172,7 +203,7 @@ async function main(){
     const [completed] = (await call('GET', '/bookings/incoming', null, admin)).data;
     assert.equal(completed.id, bid);
     assert.equal(completed.status, 'completed');
-    assert.equal(completed.clientPhone, null);
+    assert(!('clientPhone' in completed));
     assert.equal(completed.masterName, 'Удалённый клинер');
   });
   console.log(`\n${checks} checks passed. Application data unchanged.`);

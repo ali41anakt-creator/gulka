@@ -80,13 +80,15 @@ header {border-bottom:1px solid var(--line)}
 .join-banner {background:#133563;box-shadow:none;border-radius:12px}
 .company-directory,.metrics {padding:48px 0 64px}
 .company-directory>p,.metrics>p {max-width:660px;margin:15px 0 30px}
-.company-directory article {border-top:1px solid var(--line);padding:22px 0;display:grid;align-items:center;grid-template-columns:1.1fr 1fr 1.4fr auto;gap:14px}
+.company-directory article {border-top:1px solid var(--line);padding:22px 0;display:grid;align-items:center;grid-template-columns:1.1fr 1.4fr auto;gap:14px}
 .company-directory article h3 {font-size:21px}
 .company-directory article a {color:var(--green);overflow-wrap:anywhere}
 .company-directory .btn {margin-top:28px}
 .training-orders {border-left:3px solid #b1c7e7;padding-left:14px;margin-top:26px}
 .training-orders>h3,.commission-group h4 {margin:0 0 14px}
 .daily-report>p,.commission-group>p {margin:8px 0;font-size:14px}
+.commission-date {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.commission-date input {width:auto;max-width:100%;font-size:16px}
 .commission-group {margin:25px 0 32px}
 .commission-total {display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 16px;background:#e6eef9;border-radius:10px;margin-bottom:10px}
 .commission-total strong {font-size:21px;white-space:nowrap;color:var(--green)}

@@ -192,7 +192,7 @@ async function main() {
     const mine = (await call('GET', '/bookings/incoming', null, master)).body.find(item => item.id === first);
     assert.equal(mine.commissionMinor, 50010);
     assert.equal(mine.address, null);
-    assert.equal(mine.clientPhone, null);
+    assert(!('clientPhone' in mine));
   });
   await check('Zero balance blocks confirmation by cleaner and admin', async () => {
     assert.equal((await change(first, 'confirmed')).status, 409);

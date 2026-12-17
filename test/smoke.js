@@ -33,15 +33,15 @@ function check(name, cond, extra = '') {
   check('SQL-инъекция в поиске не срабатывает', inj.status === 200 && inj.data.length === 0);
 
   // регистрация / вход
-  const client = await call('POST', '/auth/register', { body: { name: 'Тест Клиент', email: `client${sfx}@t.kz`, password: 'password123' } });
+  const client = await call('POST', '/auth/register', { body: { phone: '+77000000000', name: 'Тест Клиент', email: `client${sfx}@t.kz`, password: 'password123' } });
   check('регистрация клиента', client.status === 201 && client.data.user.role === 'user');
-  const dup = await call('POST', '/auth/register', { body: { name: 'Тест Клиент', email: `client${sfx}@t.kz`, password: 'password123' } });
+  const dup = await call('POST', '/auth/register', { body: { phone: '+77000000000', name: 'Тест Клиент', email: `client${sfx}@t.kz`, password: 'password123' } });
   check('дубликат email → 409', dup.status === 409);
-  const weak = await call('POST', '/auth/register', { body: { name: 'X Y', email: `w${sfx}@t.kz`, password: '123' } });
+  const weak = await call('POST', '/auth/register', { body: { phone: '+77000000000', name: 'X Y', email: `w${sfx}@t.kz`, password: '123' } });
   check('короткий пароль → 400', weak.status === 400);
-  const evil = await call('POST', '/auth/register', { body: { name: 'Хакер', email: `evil${sfx}@t.kz`, password: 'password123', role: 'admin' } });
+  const evil = await call('POST', '/auth/register', { body: { phone: '+77000000000', name: 'Хакер', email: `evil${sfx}@t.kz`, password: 'password123', role: 'admin' } });
   check('нельзя зарегистрироваться админом', evil.data.user.role === 'user');
-  const master = await call('POST', '/auth/register', { body: { name: 'Мастер Тест', email: `master${sfx}@t.kz`, password: 'password123', role: 'master' } });
+  const master = await call('POST', '/auth/register', { body: { phone: '+77000000000', name: 'Мастер Тест', email: `master${sfx}@t.kz`, password: 'password123', role: 'master' } });
   check('регистрация мастера', master.data.user.role === 'master');
   const bad = await call('POST', '/auth/login', { body: { email: `client${sfx}@t.kz`, password: 'wrongpass' } });
   check('неверный пароль → 401', bad.status === 401);
@@ -49,7 +49,7 @@ function check(name, cond, extra = '') {
   check('вход', login.status === 200 && !!login.data.token);
   const T = { c: login.data.token, m: master.data.token };
   const me = await call('GET', '/auth/me', { token: T.c });
-  check('/auth/me', me.data.user.email === `client${sfx}@t.kz`);
+  check('/auth/me', me.data.user.id === client.data.user.id && !('email' in me.data.user || 'phone' in me.data.user));
   const adm = await call('POST', '/auth/login', { body: ADMIN });
   check('вход администратора', adm.status === 200 && adm.data.user.role === 'admin');
   T.a = adm.data.token;
@@ -70,7 +70,7 @@ function check(name, cond, extra = '') {
   const sid = sv.data.id;
   const upd = await call('PUT', `/services/${sid}`, { token: T.m, body: { title: 'Тестовая уборка+', category: 'apartment', price: 7000 } });
   check('мастер правит свою услугу', upd.status === 200);
-  const other = await call('POST', '/auth/register', { body: { name: 'Другой Мастер', email: `m2${sfx}@t.kz`, password: 'password123', role: 'master' } });
+  const other = await call('POST', '/auth/register', { body: { phone: '+77000000000', name: 'Другой Мастер', email: `m2${sfx}@t.kz`, password: 'password123', role: 'master' } });
   const foreign = await call('PUT', `/services/${sid}`, { token: other.data.token, body: { title: 'Взлом', category: 'apartment', price: 1 } });
   check('чужую услугу править нельзя → 403', foreign.status === 403);
   const mine = await call('GET', '/services/mine', { token: T.m });
@@ -116,7 +116,7 @@ function check(name, cond, extra = '') {
   const st = await call('GET', '/admin/stats', { token: T.a });
   check('статистика админа', st.status === 200 && st.data.revenue >= 7000);
   const us = await call('GET', '/admin/users', { token: T.a });
-  const target = us.data.find(u => u.email === `evil${sfx}@t.kz`);
+  const target = us.data.find(u => u.id === evil.data.user.id);
   const rr = await call('PATCH', `/admin/users/${target.id}/role`, { token: T.a, body: { role: 'master' } });
   check('админ меняет роль', rr.status === 200);
   const self = await call('PATCH', `/admin/users/${adm.data.user.id}/role`, { token: T.a, body: { role: 'user' } });

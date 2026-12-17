@@ -6,6 +6,7 @@ const config = require('./config');
 const { HttpError } = require('./utils');
 
 const app = express();
+app.set('json replacer', require('./privacy').privateResponse);
 // Vercel and Render terminate HTTPS at their ingress proxy.
 app.set('trust proxy', config.isProd || process.env.TRUST_PROXY === 'true' ? 1 : false);
 app.use(helmet({ contentSecurityPolicy: { directives: {
