@@ -54,7 +54,7 @@ router.get('/my',authRequired,requireRole('user'),wrap(async(req,res)=>{
 }));
 router.get('/incoming',authRequired,requireRole('master','admin'),wrap(async(req,res)=>{
   const admin=req.user.role==='admin';
-  const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC`,admin?[]:[req.user.id]);
+  const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC, b.id DESC`,admin?[]:[req.user.id]);
   for (const booking of rows) {
     const mode = modeFor(booking.masterId, booking.demo);
     if (mode && booking.status === 'pending') {

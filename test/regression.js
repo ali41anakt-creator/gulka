@@ -90,6 +90,10 @@ async function main(){
     assert.equal(report.status,200);
     assert.deepEqual(report.data.orders,[]);
     assert.equal(report.data.percent,10);
+    assert.equal((await call('GET','/admin/analytics',null,client)).status,403);
+    const empty=(await call('GET','/admin/analytics',null,admin)).data;
+    assert.equal(empty.clients.orders,0);
+    assert.equal(empty.simulated.orders,0);
     assert.equal((await call('GET','/admin/commissions?day=2026-02-30',null,admin)).status,400);
   });
   const day=new Date(Date.now()+5*3600000+3*86400000).toISOString().slice(0,10);
@@ -118,6 +122,15 @@ async function main(){
       assert.match(demo.appointment,/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
       const picked=await call('GET','/admin/commissions?day='+data.day,null,admin);
       assert.deepEqual(picked.data,data);
+      const metrics=(await call('GET','/admin/analytics',null,admin)).data;
+      assert.equal(metrics.clients.orders,1);
+      assert.equal(metrics.clients.active,1);
+      assert.equal(metrics.clients.estimateMinor,90000);
+      assert.equal(metrics.simulated.orders,2);
+      assert.equal(metrics.simulated.cancelled,2);
+      assert.equal(metrics.simulated.customers,1);
+      assert.equal(metrics.simulated.estimateMinor,0);
+      assert.equal(metrics.clients.volume,0);
       assert.equal(demo.estimateMinor,123450);
     } finally { await db.query('DELETE FROM bookings WHERE id=ANY($1)',[inserted.rows.map(o=>o.id)]); }
   });

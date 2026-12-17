@@ -48,17 +48,26 @@ router.get('/stats', wrap(async (_req, res) => {
 }));
 
 router.get('/analytics', wrap(async (_req, res) => {
-  const { rows: [metrics] } = await db.query(`
-    SELECT COUNT(*)::int AS orders, COUNT(DISTINCT user_id)::int AS customers,
-      COUNT(*) FILTER (WHERE status='completed')::int AS completed,
-      COUNT(*) FILTER (WHERE status='cancelled')::int AS cancelled,
-      COUNT(*) FILTER (WHERE status='completed' AND payment_status='paid')::int AS paid,
-      COALESCE(SUM(price) FILTER (WHERE status='completed' AND payment_status='paid'),0)::bigint AS volume,
+  // Use the same rolling window for both columns, including when a group is empty.
+  const { rows } = await db.query(`
+    SELECT g.simulated, count(b.id)::int AS orders, count(distinct b.user_id)::int AS customers,
+      count(*) FILTER (WHERE b.status IN ('pending','confirmed'))::int AS active,
+      count(*) FILTER (WHERE b.status='completed')::int AS completed,
+      count(*) FILTER (WHERE b.status='cancelled')::int AS cancelled,
+      count(*) FILTER (WHERE b.status='completed' AND b.payment_status='paid')::int AS paid,
+      coalesce(sum(b.price) FILTER (WHERE b.status='completed' AND b.payment_status='paid'),0) AS volume,
+      coalesce(sum(b.price) FILTER (WHERE b.status<>'cancelled'),0) AS subtotal,
       (SELECT count(*)::int FROM reviews r JOIN users u ON r.user_id=u.id
-        WHERE NOT u.is_demo AND r.created_at >= now()-interval '30 days') AS reviews,
-      (SELECT count(*)::int FROM bookings WHERE is_demo) AS "demoOrders"
-    FROM bookings WHERE NOT is_demo AND created_at >= now()-interval '30 days'`);
-  res.json(metrics);
+        WHERE u.is_demo=g.simulated AND r.created_at >= now()-interval '30 days' AND r.created_at <= now()) AS reviews
+    FROM (VALUES(false),(true)) AS g(simulated)
+    LEFT JOIN bookings b ON b.is_demo=g.simulated
+      AND b.created_at >= now()-interval '30 days' AND b.created_at <= now()
+    GROUP BY g.simulated ORDER BY g.simulated`);
+  const [clients, simulated] = rows.map(({simulated, ...group}) => ({
+    ...group, volume: Number(group.volume), subtotal: Number(group.subtotal),
+    estimateMinor: commissionFor(Number(group.subtotal))
+  }));
+  res.json({ clients, simulated, percent: COMMISSION_PERCENT });
 }));
 
 router.get('/users', wrap(async (_req, res) => {

@@ -81,13 +81,22 @@ export function priceList(services, area) {
     .filter(s => s.lengthMinutes <= 660).sort((a,b)=>a.total-b.total);
 }
 
-export function analytics(metrics) {
-  const entries = [['Заявки',metrics.orders],['Клиенты с заявками',metrics.customers],
-    ['Завершены',metrics.completed],['Отменены',metrics.cancelled],
-    ['Отмечены оплаченными',metrics.paid],['Сумма по отметкам об оплате',money(metrics.volume)],
-    ['Новые отзывы',metrics.reviews]];
+export function analytics({clients, simulated, percent}) {
+  const rows = [
+    ['Заявки','orders'],['Клиенты с заявками','customers'],['Активные','active'],
+    ['Завершены','completed'],['Отменены','cancelled'],['Сумма без отмен','subtotal',money],
+    [`Расчёт комиссии ${percent}%`,'estimateMinor',minor=>money(minor/100)],
+    ['Отмечены оплаченными','paid'],['Сумма по отметкам об оплате','volume',money],
+    ['Новые отзывы','reviews']
+  ];
   return `<section class="metrics"><h2>За последние 30 дней</h2>
-    <p>Заказы сгруппированы по дате создания. Оплату отмечает исполнитель или администратор. В расчёт входят только рабочие заказы.</p>
-    <dl>${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    <p>Смоделированные заказы за всё время — ${metrics.demoOrders}.</p></section>`;
+    <p>Всего заявок по дате создания — <strong>${clients.orders+simulated.orders}</strong>.
+    Из них клиентских — ${clients.orders}, смоделированных — ${simulated.orders}.</p>
+    <table class="metric-table">
+      <thead><tr><th scope="col">Показатель</th><th scope="col">Клиенты</th><th scope="col">Симуляции</th></tr></thead>
+      <tbody>${rows.map(([label,key,format=v=>v])=>`<tr><th scope="row">${label}</th>
+        <td>${format(clients[key])}</td><td>${format(simulated[key])}</td></tr>`).join('')}</tbody>
+    </table>
+    <p>Комиссия рассчитана по заявкам без отмен. Суммы в колонке «Симуляции» не входят в выручку.</p>
+  </section>`;
 }

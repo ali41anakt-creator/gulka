@@ -84,8 +84,12 @@ header {border-bottom:1px solid var(--line)}
 .company-directory article h3 {font-size:21px}
 .company-directory article a {color:var(--green);overflow-wrap:anywhere}
 .company-directory .btn {margin-top:28px}
-.training-orders {border-left:3px solid #b1c7e7;padding-left:14px;margin-top:26px}
-.training-orders>h3,.commission-group h4 {margin:0 0 14px}
+.stats-caption {font-size:14px;margin:0 0 12px}
+.order-groups {display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 20px}
+.order-groups button {font-size:14px;border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:white;color:var(--ink)}
+.order-groups button[aria-pressed=true] {background:var(--green);color:white;border-color:var(--green)}
+.simulation-label {display:inline-block;margin-left:10px;padding:3px 7px;background:#e6eef9;color:#173e73;border-radius:5px;font-size:12px}
+.commission-group h4 {margin:0 0 14px}
 .daily-report>p,.commission-group>p {margin:8px 0;font-size:14px}
 .commission-date {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
 .commission-date input {width:auto;max-width:100%;font-size:16px}
@@ -106,9 +110,21 @@ header {border-bottom:1px solid var(--line)}
   .commission-table tr td:nth-child(4) {text-align:left}
   .commission-table tr td:last-child::before {content:'Комиссия ';color:var(--muted);font-size:12px}
 }
-.metrics {max-width:740px;padding:10px 0}
-.metrics dl>div {display:flex;gap:14px;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}
-.metrics dd {margin:0;font-weight:bold;white-space:nowrap}
+.metrics {max-width:850px;padding:10px 0}
+.metric-table {width:100%;border-collapse:collapse;color:var(--ink);font-size:15px}
+.metric-table th,.metric-table td {padding:14px;text-align:right;border-bottom:1px solid var(--line)}
+.metric-table th:first-child {text-align:left}
+.metric-table thead {background:#e6eef9}
+.metric-table tbody th {font-weight:400}
+.metric-table td {font-weight:650;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  .metric-table {font-size:13px}
+  .metric-table th,.metric-table td {padding:11px 3px}
+  .metric-table td {min-width:68px}
+  .order-groups {gap:5px}
+  .order-groups button {font-size:12px;padding:9px 7px}
+  .simulation-label {margin:3px 3px 3px 0}
+}
 .demo-banner:not([hidden]) {display:block;text-align:center;background:#fff0b7;color:#493b10;padding:10px 16px;font-size:14px}
 .demo-banner[hidden] {display:none}
 .table-actions {flex-wrap:wrap}
