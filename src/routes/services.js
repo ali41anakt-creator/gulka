@@ -22,7 +22,7 @@ const SELECT = `
 
 // Список с фильтрами: ?category=&city=&search=&maxPrice=&minRating=
 router.get('/', wrap(async (req, res) => {
-  const where = ["s.is_active", 's.master_id IS NOT NULL', "m.verification_status = 'verified'"];
+  const where = ["s.is_active", 's.deleted_at IS NULL', 'm.deleted_at IS NULL', "m.verification_status = 'verified'"];
   const params = [];
   const { category, city, search, maxPrice, minRating } = req.query;
   if (category) { params.push(String(category)); where.push(`c.slug = $${params.length}`); }
@@ -47,7 +47,7 @@ router.get('/', wrap(async (req, res) => {
 router.get('/mine', authRequired, requireRole('master', 'admin'), wrap(async (req, res) => {
   const isAdmin = req.user.role === 'admin';
   const { rows } = await db.query(
-    `${SELECT} ${isAdmin ? '' : 'WHERE s.master_id = $1'} ORDER BY s.id`,
+    `${SELECT} WHERE s.deleted_at IS NULL AND m.deleted_at IS NULL ${isAdmin ? '' : 'AND s.master_id=$1'} ORDER BY s.id`,
     isAdmin ? [] : [req.user.id]);
   res.json(rows);
 }));
@@ -55,7 +55,7 @@ router.get('/mine', authRequired, requireRole('master', 'admin'), wrap(async (re
 router.get('/:id/availability', wrap(async (req, res) => {
   const sid = id(req.params.id);
   const { rows } = await db.query(`SELECT s.* FROM services s JOIN users u ON u.id=s.master_id
-    WHERE s.id=$1 AND s.is_active AND u.verification_status='verified'`, [sid]);
+    WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL AND u.verification_status='verified'`, [sid]);
   if (!rows[0]) throw new HttpError(404, 'Услуга недоступна');
   const calculated = quote(rows[0], req.query.area || 40, req.query.extras ? String(req.query.extras).split(',') : []);
   const busy = await db.query("SELECT scheduled_at,duration_minutes FROM bookings WHERE master_id=$1 AND status IN ('pending','confirmed')", [rows[0].master_id]);
@@ -65,7 +65,8 @@ router.get('/:id/availability', wrap(async (req, res) => {
 // Карточка услуги + отзывы + canReview для авторизованного клиента
 router.get('/:id', authOptional, wrap(async (req, res) => {
   const sid = id(req.params.id);
-  const { rows } = await db.query(`${SELECT} WHERE s.id = $1 AND s.is_active AND s.master_id IS NOT NULL AND m.verification_status = 'verified'`, [sid]);
+  const { rows } = await db.query(`${SELECT} WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL
+    AND m.deleted_at IS NULL AND m.verification_status='verified'`, [sid]);
   if (!rows[0]) throw new HttpError(404, 'Услуга не найдена');
   const reviews = await db.query(
     `SELECT r.id, u.name, r.rating, r.text, r.created_at AS "createdAt"
@@ -109,20 +110,25 @@ router.post('/', authRequired, requireRole('master', 'admin'), wrap(async (req, 
   }
   const d = await readServiceBody(req.body);
   const masterId = req.user.role === 'admin' ? id(req.body.masterId) : req.user.id;
-  const owner = await db.query("SELECT id FROM users WHERE id=$1 AND role='master' AND verification_status='verified'", [masterId]);
-  if (!owner.rowCount) throw new HttpError(400, 'Выберите проверенного клинера');
-  const { rows } = await db.query(
-    `INSERT INTO services (master_id, category_id, title, description, full_desc, price,
-                           duration, duration_minutes, city, km, icon, provider_name, extra_rate,included,excluded)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
-    [masterId, d.category_id, d.title, d.description, d.full_desc, d.price, d.duration,
-     d.duration_minutes, d.city, d.km, d.icon, d.provider_name || req.user.name, d.extra_rate,JSON.stringify(d.included),JSON.stringify(d.excluded)]);
-  res.status(201).json({ id: rows[0].id });
+  const service = await db.transaction(async client => {
+    const owner = await client.query(`SELECT id FROM users WHERE id=$1 AND role='master'
+      AND verification_status='verified' AND deleted_at IS NULL FOR SHARE`, [masterId]);
+    if (!owner.rowCount) throw new HttpError(400, 'Выберите проверенного клинера');
+    const { rows } = await client.query(
+      `INSERT INTO services (master_id, category_id, title, description, full_desc, price,
+                             duration, duration_minutes, city, km, icon, provider_name, extra_rate,included,excluded)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+      [masterId, d.category_id, d.title, d.description, d.full_desc, d.price, d.duration,
+       d.duration_minutes, d.city, d.km, d.icon, d.provider_name || req.user.name, d.extra_rate,JSON.stringify(d.included),JSON.stringify(d.excluded)]);
+    return rows[0];
+  });
+  res.status(201).json(service);
 }));
 
 async function ownedService(req) {
   const sid = id(req.params.id);
-  const { rows } = await db.query('SELECT id, master_id FROM services WHERE id=$1', [sid]);
+  const { rows } = await db.query(`SELECT s.id, s.master_id FROM services s LEFT JOIN users u ON u.id=s.master_id
+    WHERE s.id=$1 AND s.deleted_at IS NULL AND u.deleted_at IS NULL`, [sid]);
   if (!rows[0]) throw new HttpError(404, 'Услуга не найдена');
   if (req.user.role !== 'admin' && rows[0].master_id !== req.user.id) {
     throw new HttpError(403, 'Это не ваша услуга');
@@ -133,12 +139,14 @@ async function ownedService(req) {
 router.put('/:id', authRequired, requireRole('master', 'admin'), wrap(async (req, res) => {
   const sid = await ownedService(req);
   const d = await readServiceBody(req.body);
-  await db.query(
+  const result = await db.query(
     `UPDATE services SET category_id=$1, title=$2, description=$3, full_desc=$4, price=$5,
             duration=$6, duration_minutes=$7, city=$8, km=$9, icon=$10,
-            provider_name=COALESCE(NULLIF($11,''), provider_name), extra_rate=$13,included=$14,excluded=$15 WHERE id=$12`,
+            provider_name=COALESCE(NULLIF($11,''), provider_name), extra_rate=$13,included=$14,excluded=$15
+     WHERE id=$12 AND deleted_at IS NULL`,
     [d.category_id, d.title, d.description, d.full_desc, d.price, d.duration, d.duration_minutes,
      d.city, d.km, d.icon, d.provider_name, sid,d.extra_rate,JSON.stringify(d.included),JSON.stringify(d.excluded)]);
+  if (!result.rowCount) throw new HttpError(404, 'Услуга не найдена');
   res.json({ ok: true });
 }));
 
@@ -146,12 +154,16 @@ router.put('/:id', authRequired, requireRole('master', 'admin'), wrap(async (req
 router.patch('/:id/active', authRequired, requireRole('master','admin'), wrap(async (req,res) => {
   const sid = await ownedService(req);
   if (typeof req.body.active !== 'boolean') throw new HttpError(400, 'Некорректный статус');
-  await db.query('UPDATE services SET is_active=$1 WHERE id=$2', [req.body.active,sid]);
+  const result = await db.query('UPDATE services SET is_active=$1 WHERE id=$2 AND deleted_at IS NULL', [req.body.active,sid]);
+  if (!result.rowCount) throw new HttpError(404, 'Услуга не найдена');
   res.json({ ok:true });
 }));
 router.delete('/:id', authRequired, requireRole('master', 'admin'), wrap(async (req, res) => {
   const sid = await ownedService(req);
-  await db.query('UPDATE services SET is_active = FALSE WHERE id = $1', [sid]);
+  // Keep the existing owner's hide behavior. Only an admin can permanently remove the listing.
+  const result = await db.query(`UPDATE services SET is_active=FALSE,
+    deleted_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 AND deleted_at IS NULL`, [sid, req.user.role === 'admin']);
+  if (!result.rowCount) throw new HttpError(404, 'Услуга не найдена');
   res.json({ ok: true });
 }));
 

@@ -64,6 +64,11 @@ async function main(){
   await check('Overlapping interval rejected',async()=>assert.equal((await call('POST','/bookings',{...payload,scheduledAt:availability.slots[1].startsAt},client)).status,409));
   await check('Other master cannot change booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},other)).status,403));
   await check('Assigned master confirms booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},master)).status,200));
+  await check('Admin cannot delete a client or cleaner with an active order', async () => {
+    for (const uid of [users.client, users.master]) {
+      assert.equal((await call('DELETE', `/admin/users/${uid}`, null, admin)).status, 409);
+    }
+  });
   await check('Cannot complete a future booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'completed'},master)).status,400));
   await check('Cannot review unfinished booking',async()=>assert.equal((await call('POST',`/services/${serviceId}/reviews`,{rating:5,text:'Good'},client)).status,403));
   await check('Booking price remains fixed after service edit',async()=>{await db.query('UPDATE services SET price=7000 WHERE id=$1',[serviceId]);const r=await call('GET','/bookings/my',null,client);assert.equal(r.data[0].price,9000);});
@@ -79,6 +84,60 @@ async function main(){
   await check('Profile update persists',async()=>{const r=await call('PATCH','/auth/me',{name:'Обновлённый клиент',phone:'+7 701 000 00 00'},client);assert.equal(r.data.user.name,'Обновлённый клиент');});
   await check('Hide service without losing history',async()=>{assert.equal((await call('PATCH',`/services/${serviceId}/active`,{active:false},master)).status,200);assert.equal((await call('GET','/services/'+serviceId)).status,404);assert.equal((await call('GET','/bookings/my',null,client)).data.length,1);});
   await check('Logout revokes old session',async()=>{assert.equal((await call('POST','/auth/logout',{},client)).status,200);assert.equal((await call('GET','/auth/me',null,client)).status,401);});
+  await check('Only admins can remove listings and accounts in the admin panel', async () => {
+    assert.equal((await call('DELETE', `/admin/users/${users.master}`, null, master)).status, 403);
+    assert.equal((await call('DELETE', `/admin/users/${users.master}`, null, admin, {'X-CSRF-Token':''})).status, 403);
+    assert.equal((await call('DELETE', `/admin/users/${users.admin}`, null, admin)).status, 403);
+    assert.equal((await call('DELETE', `/services/${serviceId}`, null, other)).status, 403);
+    assert.equal((await call('DELETE', `/services/${serviceId}`, null, master)).status, 200);
+    assert.equal((await call('PATCH', `/services/${serviceId}/active`, {active:true}, master)).status, 200);
+  });
+  await check('Admin can remove a service and keep its order and review', async () => {
+    assert.equal((await call('DELETE', `/services/${serviceId}`, null, admin)).status, 200);
+    for (const suffix of ['', '/availability']) {
+      assert.equal((await call('GET', `/services/${serviceId}${suffix}`)).status, 404);
+    }
+    for (const session of [admin, master]) {
+      assert.equal((await call('GET', '/services/mine', null, session)).data.length, 0);
+      assert.equal((await call('PATCH', `/services/${serviceId}/active`, {active:true}, session)).status, 404);
+    }
+    assert.equal((await call('GET', '/bookings/incoming', null, admin)).data[0].serviceId, serviceId);
+    assert.equal((await db.query('SELECT 1 FROM reviews WHERE service_id=$1', [serviceId])).rowCount, 1);
+  });
+  await check('Real funds and pending top-ups prevent deletion; demo balance does not', async () => {
+    await db.query(fs.readFileSync(path.join(__dirname,'../db/upgrade-wallet.sql'),'utf8'));
+    await db.query('INSERT INTO cleaner_wallets(master_id,is_demo,balance_minor) VALUES($1,false,10000),($1,true,50000)', [users.other]);
+    await db.query(`INSERT INTO wallet_topups(id,master_id,amount_minor) VALUES(gen_random_uuid(),$1,10000)`, [users.other]);
+    const url = `/admin/users/${users.other}`;
+    assert.equal((await call('DELETE', url, null, admin)).status, 409);
+    await db.query('UPDATE cleaner_wallets SET balance_minor=0 WHERE master_id=$1 AND NOT is_demo', [users.other]);
+    assert.equal((await call('DELETE', url, null, admin)).status, 409);
+    await db.query("UPDATE wallet_topups SET status='failed' WHERE master_id=$1", [users.other]);
+    assert.equal((await call('DELETE', url, null, admin)).status, 200);
+    assert.equal((await db.query('SELECT 1 FROM cleaner_wallets WHERE master_id=$1 AND is_demo', [users.other])).rowCount, 1);
+  });
+  await check('Admin can delete clients and cleaners with completed orders', async () => {
+    const activeClient = await login('client@test.local');
+    const service = await call('POST', '/services',
+      {masterId:users.master, title:'Ещё одна уборка', category:'apartment', price:5000}, admin);
+    assert.equal(service.status, 201);
+    assert.equal((await call('GET', `/services/${service.data.id}`)).status, 200);
+    for (const [uid, session] of [[users.client, activeClient], [users.master, master]]) {
+      assert.equal((await call('DELETE', `/admin/users/${uid}`, null, admin)).status, 200);
+      assert.equal((await call('GET', '/auth/me', null, session)).status, 401);
+      assert.equal((await call('DELETE', `/admin/users/${uid}`, null, admin)).status, 404);
+    }
+    assert.equal((await call('POST', '/auth/login', {email:'client@test.local', password:'Testing2026!'})).status, 401);
+    assert.equal((await call('GET', `/services/${service.data.id}`)).status, 404);
+    assert.equal((await call('GET', '/services/mine', null, admin)).data.length, 0);
+    const people = (await call('GET', '/admin/users', null, admin)).data;
+    assert(!people.some(user => [users.client, users.master].includes(user.id)));
+    const [completed] = (await call('GET', '/bookings/incoming', null, admin)).data;
+    assert.equal(completed.id, bid);
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.clientPhone, null);
+    assert.equal(completed.masterName, 'Удалённый клинер');
+  });
   console.log(`\n${checks} checks passed. Application data unchanged.`);
 }
 main().catch(e=>{console.error('FAIL',e.message);process.exitCode=1;}).finally(async()=>{

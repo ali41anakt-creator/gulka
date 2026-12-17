@@ -51,6 +51,7 @@ async function main() {
       console.log('Старые таблицы удалены');
     }
     await client.query(fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'schema.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '../../db/upgrade-admin-deletion.sql'), 'utf8'));
     // Лёгкая миграция для баз, созданных предыдущей версией приложения.
     for (const sql of [
       "ALTER TABLE users ADD COLUMN IF NOT EXISTS city VARCHAR(60) NOT NULL DEFAULT 'Алматы'",

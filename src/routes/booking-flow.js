@@ -8,7 +8,8 @@ const { commissionFor, modeFor, recordEntry } = require('../wallet');
 const SELECT = `SELECT b.id,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
   b.duration_minutes AS "durationMinutes",b.payment_method AS "paymentMethod",b.payment_status AS "paymentStatus",
   b.created_at AS "createdAt",b.service_id AS "serviceId",COALESCE(b.service_title,s.title) AS "serviceTitle",
-  s.category_id AS "categoryId",b.master_id AS "masterId",u.name AS "clientName",COALESCE(NULLIF(b.phone,''),u.phone) AS "clientPhone",
+  s.category_id AS "categoryId",b.master_id AS "masterId",u.name AS "clientName",
+  CASE WHEN u.deleted_at IS NULL THEN COALESCE(NULLIF(b.phone,''),u.phone) END AS "clientPhone",
   m.name AS "masterName",b.area,b.extras,
   EXISTS(SELECT 1 FROM reviews r WHERE r.service_id=b.service_id AND r.user_id=b.user_id) AS "hasReview"
   FROM bookings b JOIN services s ON s.id=b.service_id JOIN users u ON u.id=b.user_id LEFT JOIN users m ON m.id=b.master_id`;
@@ -26,8 +27,11 @@ router.post('/', authRequired, requireRole('user'), wrap(async (req,res) => {
   if (Number.isNaN(+when)) throw new HttpError(400,'Некорректная дата');
   const day = new Date(+when + 5 * 3600000).toISOString().slice(0,10);
   const booking = await db.transaction(async client => {
+    const customer = await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR SHARE', [req.user.id]);
+    if (!customer.rowCount) throw new HttpError(401, 'Пользователь не найден');
     const { rows } = await client.query(`SELECT s.* FROM services s JOIN users u ON u.id=s.master_id
-      WHERE s.id=$1 AND s.is_active AND u.verification_status='verified' FOR SHARE OF s,u`, [serviceId]);
+      WHERE s.id=$1 AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL
+        AND u.verification_status='verified' FOR SHARE OF s,u`, [serviceId]);
     const s = rows[0];
     if (!s) throw new HttpError(404,'Услуга недоступна');
     // One PostgreSQL transaction lock per master: simultaneous requests cannot both reserve a slot.
