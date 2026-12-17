@@ -43,8 +43,8 @@ export function dialog(title,subtitle,body,wide=false) {
   if(!el.open)el.showModal();return el;
 }
 export const closeDialog = () => $('#dialog').close();
-export function confirmAction(title,message,onConfirm) {
-  const el=dialog(title,'',`<div class="confirm-body"><p>${esc(message)}</p><div class="row"><button class="btn" id="confirm-button">Подтвердить</button><button class="btn secondary" data-action="close">Назад</button></div><div class="form-error" role="alert"></div></div>`);
+export function confirmAction(title,message,onConfirm,{danger=false}={}) {
+  const el=dialog(title,'',`<div class="confirm-body"><p>${esc(message)}</p><div class="row"><button class="btn${danger?' danger':''}" id="confirm-button">${danger?'Удалить':'Подтвердить'}</button><button class="btn secondary" data-action="close"${danger?' autofocus':''}>${danger?'Отмена':'Назад'}</button></div><div class="form-error" role="alert"></div></div>`);
   $('#confirm-button',el).onclick=async e=>{e.currentTarget.disabled=true;try{await onConfirm();closeDialog();}catch(error){$('.form-error',el).textContent=error.message;$('#confirm-button',el).disabled=false;}};
 }
 export function formError(form,error){const el=$('.form-error',form);if(el)el.textContent=error.message;else toast(error.message,true);}

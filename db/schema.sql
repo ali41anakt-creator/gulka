@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
                 CHECK (verification_status IN ('not_required','pending','verified','rejected')),
   password_hash TEXT         NOT NULL,
   role          VARCHAR(10)  NOT NULL DEFAULT 'user' CHECK (role IN ('user','master','admin')),
+  deleted_at    TIMESTAMPTZ,
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS services (
   icon          VARCHAR(8)   NOT NULL DEFAULT '🧹',
   provider_name VARCHAR(80)  NOT NULL DEFAULT '',
   is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+  deleted_at    TIMESTAMPTZ,
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_services_category ON services(category_id);

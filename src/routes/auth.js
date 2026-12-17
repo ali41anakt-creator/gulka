@@ -120,7 +120,7 @@ router.post('/verify-email', wrap(async (req, res) => {
 router.post('/login', wrap(async (req, res) => {
   const email = str(req.body.email, { min: 1, max: 160, field: 'Email' }).toLowerCase();
   const password = typeof req.body.password === 'string' ? req.body.password : '';
-  const { rows } = await db.query('SELECT * FROM users WHERE email = $1', [email]);
+  const { rows } = await db.query('SELECT * FROM users WHERE email=$1 AND deleted_at IS NULL', [email]);
   const user = rows[0];
   const ok = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
   if (!user || !ok) throw new HttpError(401, 'Неверный email или пароль');
@@ -138,7 +138,9 @@ router.patch('/me', authRequired, wrap(async (req, res) => {
   const phone = str(req.body.phone, { min: 10, max: 30, field: 'Телефон' });
   if (!/^[+\d ()-]+$/.test(phone)) throw new HttpError(400, 'Некорректный телефон');
   const bio = str(req.body.bio || '', { max: 500, field: 'О себе' });
-  const { rows } = await db.query('UPDATE users SET name=$1,phone=$2,bio=$3 WHERE id=$4 RETURNING *', [name,phone,bio,req.user.id]);
+  const { rows } = await db.query(
+    'UPDATE users SET name=$1,phone=$2,bio=$3 WHERE id=$4 AND deleted_at IS NULL RETURNING *', [name,phone,bio,req.user.id]);
+  if (!rows[0]) throw new HttpError(401, 'Пользователь не найден');
   res.json({ user: publicUser(rows[0]) });
 }));
 
