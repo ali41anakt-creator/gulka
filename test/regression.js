@@ -142,6 +142,17 @@ async function main(){
       const report=(await call('GET','/admin/analytics',null,admin)).data.simulated;
       assert.equal(report.waivedCount,1);
       assert.equal(report.waivedMinor,123450);
+      await db.query("UPDATE bookings SET payment_status='paid' WHERE id=$1",[demo.id]);
+      const stats=(await call('GET','/admin/stats',null,admin)).data;
+      assert.equal(stats.revenue,0);
+      assert.equal(stats.paid,0);
+      assert.equal(stats.bookings.pending,1);
+      assert.equal(stats.simulated.bookings.completed,1);
+      assert.equal(stats.simulated.bookings.cancelled,2);
+      assert.equal(stats.simulated.revenue,12345);
+      assert.equal(stats.simulated.paid,1);
+      assert.equal(stats.simulated.estimateMinor,123450);
+      assert.equal(stats.simulated.waivedMinor,123450);
       const daily=(await call('GET','/admin/commissions',null,admin)).data.orders;
       assert.equal(daily.find(o=>o.id===demo.id).waived,true);
       assert.equal(daily.find(o=>o.id===bid).waived,false);

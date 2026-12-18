@@ -33,19 +33,28 @@ router.get('/commissions', wrap(async (req, res) => {
 }));
 
 router.get('/stats', wrap(async (_req, res) => {
-  const [users, services, bookings, revenue] = await Promise.all([
-    db.query('SELECT role, COUNT(*)::int AS n FROM users WHERE deleted_at IS NULL AND NOT is_demo GROUP BY role'),
-    db.query(`SELECT COUNT(*)::int AS n FROM services s LEFT JOIN users u ON u.id=s.master_id
+  const [users, services, bookings] = await Promise.all([
+    db.query('SELECT is_demo, role, COUNT(*)::int AS n FROM users WHERE deleted_at IS NULL GROUP BY is_demo, role'),
+    db.query(`SELECT COUNT(*)::int AS n FROM services s JOIN users u ON u.id=s.master_id
               WHERE NOT u.is_demo AND s.is_active AND s.deleted_at IS NULL AND u.deleted_at IS NULL`),
-    db.query('SELECT status, COUNT(*)::int AS n FROM bookings WHERE NOT is_demo GROUP BY status'),
-    db.query(`SELECT COALESCE(SUM(price),0)::bigint AS total FROM bookings WHERE NOT is_demo AND status='completed' AND payment_status='paid'`),
+    db.query(`SELECT is_demo, status, count(*)::int AS n,
+      count(*) FILTER (WHERE status='completed' AND payment_status='paid')::int AS paid,
+      coalesce(sum(price) FILTER (WHERE status='completed' AND payment_status='paid'),0) AS revenue,
+      coalesce(sum(price) FILTER (WHERE status<>'cancelled'),0) AS subtotal,
+      coalesce(sum(price) FILTER (WHERE status<>'cancelled' AND demo_commission_waived),0) AS waived
+      FROM bookings GROUP BY is_demo, status`),
   ]);
-  res.json({
-    users: Object.fromEntries(users.rows.map((r) => [r.role, r.n])),
-    services: services.rows[0].n,
-    bookings: Object.fromEntries(bookings.rows.map((r) => [r.status, r.n])),
-    revenue: Number(revenue.rows[0].total),
-  });
+  function summarize(demo) {
+    const rows = bookings.rows.filter(r => r.is_demo === demo);
+    const sum = field => rows.reduce((total, row) => total + Number(row[field]), 0);
+    return {
+      users: Object.fromEntries(users.rows.filter(r => r.is_demo === demo).map(r => [r.role, r.n])),
+      bookings: Object.fromEntries(rows.map(r => [r.status, r.n])),
+      paid: sum('paid'), revenue: sum('revenue'),
+      estimateMinor: commissionFor(sum('subtotal')), waivedMinor: commissionFor(sum('waived'))
+    };
+  }
+  res.json({ ...summarize(false), services: services.rows[0].n, simulated: summarize(true) });
 }));
 
 router.get('/analytics', wrap(async (_req, res) => {

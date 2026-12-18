@@ -49,6 +49,42 @@ function userActions(user) {
   </div>`;
 }
 
+function adminOverview(clients) {
+  const { simulated } = clients;
+  const active = group => (group.bookings.pending || 0) + (group.bookings.confirmed || 0);
+  const metrics = [
+    ['Профили клиентов', group => group.users.user || 0],
+    ['Активных заказов', active],
+    ['Завершено', group => group.bookings.completed || 0],
+    ['Отметок об оплате', group => group.paid, group => money(group.revenue)]
+  ];
+  const fees = simulated.estimateMinor > 0 ? `<div class="overview-fees">
+    <span>Комиссия · Симуляции</span>
+    <div>Без комиссии <strong>${walletMoney(simulated.waivedMinor)}</strong></div>
+    <div>Расчётная комиссия <strong>${walletMoney(simulated.estimateMinor - simulated.waivedMinor)}</strong></div>
+  </div>` : '';
+  return `<section class="admin-overview" aria-label="Сводка за всё время">
+    <h2>Сводка за всё время</h2>
+    <div class="stats">${metrics.map(([label, count, detail = count]) => `<div class="stat">
+      <p>${label}</p><strong>${count(clients) + count(simulated)}</strong>
+      <dl><div><dt>Клиенты</dt><dd>${detail(clients)}</dd></div>
+        <div><dt>Симуляции</dt><dd>${detail(simulated)}</dd></div></dl>
+    </div>`).join('')}</div>
+    ${fees}
+  </section>`;
+}
+
+function personalOverview(staff) {
+  const { bookings, services } = accountData;
+  const metrics = [
+    ['Всего заказов', bookings.length],
+    ['Активных заказов', bookings.filter(b=>['pending','confirmed'].includes(b.status)).length],
+    ['Завершено', bookings.filter(b=>b.status==='completed').length],
+    staff ? ['Ваших услуг',services.length] : ['Ожидают подтверждения',bookings.filter(b=>b.status==='pending').length]
+  ];
+  return `<div class="stats">${metrics.map(([label,value])=>`<div class="stat"><p>${label}</p><strong>${value}</strong></div>`).join('')}</div>`;
+}
+
 export async function dashboard(tab='orders', day=null) {
   const u=state.user;if(!u)return `<div class="container section">${empty('Ваш дом, ваши заказы','Войдите, чтобы посмотреть заявки и управлять профилем.','<button class="btn" data-action="login">Войти</button>')}</div>`;
   const staff=u.role!=='user',admin=u.role==='admin';
@@ -67,9 +103,7 @@ export async function dashboard(tab='orders', day=null) {
   else if(tab==='services'&&staff)body=`<div class="section-head"><div><h3>${admin?'Все услуги':'Ваши услуги'}</h3><p class="small">Цены и состав работ видны клиентам в каталоге.</p></div><button class="btn small" data-action="service-edit">${icon('plus')} Добавить</button></div>${accountData.services.length?`<div class="table-wrap"><table class="manage-table"><thead><tr><th>Услуга</th><th>Цена</th><th>Статус</th><th>Действия</th></tr></thead><tbody>${accountData.services.map(s=>`<tr><td><strong>${esc(s.title)}${s.demo?' · Без выезда':''}</strong><p>${esc(s.provider)} · ${esc(s.city)}</p></td><td>${money(s.price)}</td><td><span class="status ${s.active?'verified':''}">${s.active?'Активна':'Скрыта'}</span></td><td><div class="table-actions"><button class="btn small secondary" data-action="service-edit" data-id="${s.id}">Изменить</button><button class="btn small secondary" data-action="service-active" data-id="${s.id}" data-active="${!s.active}">${s.active?'Скрыть':'Показать'}</button>${admin?deleteButton('delete-service', s, s.title):''}</div></td></tr>`).join('')}</tbody></table></div>`:empty('Пока нет услуг','Создайте первое предложение после проверки профиля.')}`;
   else if(tab==='users'&&admin)body=`<div class="section-head"><h3>Клиенты и исполнители</h3><span class="small muted">${accountData.users.length} пользователей</span></div><div class="table-wrap"><table class="manage-table"><thead><tr><th>Профиль</th><th>Пользователь</th><th>Роль</th><th>Проверка</th><th>Действия</th></tr></thead><tbody>${accountData.users.map(p=>`<tr><td>№${p.id}</td><td><strong>${esc(p.name)}</strong><p>${esc(p.city)}${p.demo?' · Симуляция':''}</p></td><td>${{user:'Клиент',master:'Клинер',admin:'Администратор'}[p.role]}</td><td>${p.role==='master'?`<span class="status ${esc(p.verificationStatus)}">${statusLabel[p.verificationStatus]||'На проверке'}</span>`:'—'}</td><td>${userActions(p)}</td></tr>`).join('')}</tbody></table></div>`;
   else body=`<div class="row between" style="margin-bottom:22px"><h3>${admin?'Заказы':staff?'Входящие заявки':'Мои заказы'}</h3><select id="order-filter" aria-label="Фильтр заказов" style="width:auto;min-height:36px;font-size:12px"><option value="all">Все статусы</option><option value="pending">Ожидают</option><option value="confirmed">Подтверждены</option><option value="completed">Выполнены</option><option value="cancelled">Отменены</option></select></div>${admin?orderGroups(accountData.bookings):''}<div id="orders-list">${orderList(accountData.bookings)||empty('Здесь будут ваши заказы',staff?'Новые заявки появятся после оформления клиентом.':'Выберите уборку — и освободите день для себя.',!staff?'<a class="btn" href="#/services">Выбрать услугу</a>':'')}</div>`;
-  const counted=accountData.bookings.filter(b=>!admin||!b.demo);
-  const active=counted.filter(b=>['pending','confirmed'].includes(b.status)).length,done=counted.filter(b=>b.status==='completed').length;
-  return `<div class="container dashboard"><div class="page-heading dashboard-top"><div><div class="eyebrow">${admin?'Управление CleanLink':staff?'Кабинет исполнителя':'Кабинет клиента'}</div><h1>Здравствуйте, <span class="serif">${esc(u.name.split(' ')[0])}.</span></h1><p>${staff?'Здесь можно проверить заявки и обновить их статус.':'Здесь хранятся ваши заявки и история уборок.'}</p></div><button class="btn secondary small" data-action="logout">${icon('logout')} Выйти</button></div>${staff&&u.role==='master'&&u.verificationStatus!=='verified'?'<div class="notice">Ваш профиль ожидает допуска администратора. Заполните информацию о себе в профиле; публикация услуг станет доступна после проверки.</div>':''}${admin?'<p class="stats-caption">Клиенты и их заказы за всё время</p>':''}<div class="stats">${[[admin?'Клиентов':'Всего заказов',admin?(accountData.stats.users.user||0):accountData.bookings.length],['Активных заказов',active],['Завершено',done],[admin?'Сумма отмеченных оплат':staff?'Ваших услуг':'Ожидают подтверждения',admin?money(accountData.stats.revenue):staff?accountData.services.length:accountData.bookings.filter(b=>b.status==='pending').length]].map(([label,value])=>`<div class="stat"><p>${label}</p><strong>${value}</strong></div>`).join('')}</div><nav class="dashboard-tabs" aria-label="Разделы кабинета">${[['orders','Заказы'],...(staff?[['services','Услуги']]:[]),...(admin?[['users','Пользователи'],['analytics','Аналитика']]:[]),...(walletTab?[['wallet',admin?'Комиссии':'Баланс']]:[]),['profile','Профиль']].map(([key,label])=>`<button data-action="account-tab" data-tab="${key}" class="${tab===key?'active':''}">${label}</button>`).join('')}</nav>${body}</div>`;
+  return `<div class="container dashboard"><div class="page-heading dashboard-top"><div><div class="eyebrow">${admin?'Управление CleanLink':staff?'Кабинет исполнителя':'Кабинет клиента'}</div><h1>Здравствуйте, <span class="serif">${esc(u.name.split(' ')[0])}.</span></h1><p>${staff?'Здесь можно проверить заявки и обновить их статус.':'Здесь хранятся ваши заявки и история уборок.'}</p></div><button class="btn secondary small" data-action="logout">${icon('logout')} Выйти</button></div>${staff&&u.role==='master'&&u.verificationStatus!=='verified'?'<div class="notice">Ваш профиль ожидает допуска администратора. Заполните информацию о себе в профиле; публикация услуг станет доступна после проверки.</div>':''}${admin?adminOverview(accountData.stats):personalOverview(staff)}<nav class="dashboard-tabs" aria-label="Разделы кабинета">${[['orders','Заказы'],...(staff?[['services','Услуги']]:[]),...(admin?[['users','Пользователи'],['analytics','Аналитика']]:[]),...(walletTab?[['wallet',admin?'Комиссии':'Баланс']]:[]),['profile','Профиль']].map(([key,label])=>`<button data-action="account-tab" data-tab="${key}" class="${tab===key?'active':''}">${label}</button>`).join('')}</nav>${body}</div>`;
 }
 export function bindDashboard(){
   const reportDay = $('#commission-date');
