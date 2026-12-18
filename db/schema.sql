@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   service_id    INTEGER NOT NULL REFERENCES services(id),
   user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   is_demo       BOOLEAN NOT NULL DEFAULT FALSE,
+  commission_minor INTEGER NOT NULL DEFAULT 0 CHECK (commission_minor >= 0),
+  commission_is_demo BOOLEAN NOT NULL DEFAULT FALSE,
   demo_commission_waived BOOLEAN NOT NULL DEFAULT FALSE CHECK (NOT demo_commission_waived OR is_demo),
   scheduled_at  TIMESTAMPTZ NOT NULL,
   address       VARCHAR(250) NOT NULL,

@@ -156,6 +156,10 @@ async function main(){
       const daily=(await call('GET','/admin/commissions',null,admin)).data.orders;
       assert.equal(daily.find(o=>o.id===demo.id).waived,true);
       assert.equal(daily.find(o=>o.id===bid).waived,false);
+      const fees=async()=> (await call('GET','/bookings/incoming',null,admin)).data;
+      assert.equal((await fees()).find(o=>o.id===demo.id).reportFeeMinor,0);
+      await db.query('UPDATE bookings SET demo_commission_waived=false WHERE id=$1',[demo.id]);
+      assert.equal((await fees()).find(o=>o.id===demo.id).reportFeeMinor,123450);
     } finally { await db.query('DELETE FROM bookings WHERE id=ANY($1)',[inserted.rows.map(o=>o.id)]); }
   });
   await check('Overlapping interval rejected',async()=>assert.equal((await call('POST','/bookings',{...payload,scheduledAt:availability.slots[1].startsAt},client)).status,409));

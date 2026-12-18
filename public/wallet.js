@@ -59,7 +59,7 @@ function dailyGroup(orders, training, percent) {
   const waived = valid.filter(o => o.waived);
   const total = valid.reduce((sum, o) => sum + o.estimateMinor, 0);
   return `<section class="commission-group">
-    <h4>${training ? 'Смоделированные заказы' : 'Заказы клиентов'} · ${rows.length}</h4>
+    <h4>${training ? 'Тестовые заказы' : 'Заказы клиентов'} · ${rows.length}</h4>
     ${rows.length ? `<div class="commission-total">
       <span>${waived.length ? 'До льгот' : 'Расчёт без отмен'} · ${valid.length} из ${rows.length}</span>
       <strong>${walletMoney(total)}</strong></div>

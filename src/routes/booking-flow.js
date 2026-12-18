@@ -6,7 +6,8 @@ const { authRequired, requireRole } = require('../middleware/auth');
 const { quote, availableSlots } = require('../pricing');
 const { commissionFor, modeFor, recordEntry } = require('../wallet');
 
-const SELECT = `SELECT b.id,b.is_demo AS demo,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
+const bookingSelect = admin => `SELECT b.id,b.is_demo AS demo,b.status,b.scheduled_at AS "scheduledAt",b.address,b.comment,b.price,
+  ${admin ? 'b.demo_commission_waived AS waived, b.commission_minor AS "recordedMinor", b.commission_is_demo AS "testCharge",' : ''}
   b.duration_minutes AS "durationMinutes",b.payment_method AS "paymentMethod",b.payment_status AS "paymentStatus",
   b.created_at AS "createdAt",b.service_id AS "serviceId",COALESCE(b.service_title,s.title) AS "serviceTitle",
   s.category_id AS "categoryId",b.master_id AS "masterId",u.name AS "clientName",
@@ -50,13 +51,23 @@ router.post('/', authRequired, requireRole('user'), wrap(async (req,res) => {
   res.status(201).json(booking);
 }));
 router.get('/my',authRequired,requireRole('user'),wrap(async(req,res)=>{
-  res.json((await db.query(`${SELECT} WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.id])).rows);
+  res.json((await db.query(`${bookingSelect(false)} WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.id])).rows);
 }));
 router.get('/incoming',authRequired,requireRole('master','admin'),wrap(async(req,res)=>{
   const admin=req.user.role==='admin';
-  const { rows } = await db.query(`${SELECT} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC, b.id DESC`,admin?[]:[req.user.id]);
+  const { rows } = await db.query(`${bookingSelect(admin)} ${admin?'':'WHERE b.master_id=$1'} ORDER BY b.created_at DESC, b.id DESC`,admin?[]:[req.user.id]);
   for (const booking of rows) {
     const mode = modeFor(booking.masterId, booking.demo);
+    if (admin) {
+      // The report uses estimates for sample bookings. Real orders use net wallet charges.
+      const cancelled = booking.status === 'cancelled';
+      booking.reportFeeMinor = cancelled || booking.waived ? 0
+        : booking.demo ? commissionFor(booking.price)
+        : booking.testCharge ? 0 : booking.recordedMinor;
+      delete booking.recordedMinor;
+      delete booking.testCharge;
+      delete booking.waived;
+    }
     if (mode && booking.status === 'pending') {
       booking.commissionMinor = commissionFor(booking.price);
       booking.demoCommission = mode === 'demo';

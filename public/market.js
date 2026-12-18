@@ -92,14 +92,14 @@ export function analytics({clients, simulated, percent}) {
   const split = simulationFees(simulated);
   return `<section class="metrics"><h2>За последние 30 дней</h2>
     <p>Всего заявок по дате создания — <strong>${clients.orders+simulated.orders}</strong>.
-    Из них клиентских — ${clients.orders}, смоделированных — ${simulated.orders}.</p>
+    Из них клиентских — ${clients.orders}, тестовых — ${simulated.orders}.</p>
     <table class="metric-table">
-      <thead><tr><th scope="col">Показатель</th><th scope="col">Клиенты</th><th scope="col">Симуляции</th></tr></thead>
+      <thead><tr><th scope="col">Показатель</th><th scope="col">Клиенты</th><th scope="col">Тестовые</th></tr></thead>
       <tbody>${rows.map(([label,key,format=v=>v])=>`<tr><th scope="row">${label}</th>
         <td>${format(clients[key])}</td><td>${format(simulated[key])}</td></tr>
         ${key==='estimateMinor' && split ? `<tr><td colspan="3" class="fee-detail">
-          <div>Симуляции · Разбивка комиссии</div>${split}</td></tr>` : ''}`).join('')}</tbody>
+          <div>Разбивка по тестовым заказам</div>${split}</td></tr>` : ''}`).join('')}</tbody>
     </table>
-    <p>Комиссия рассчитана по заявкам без отмен. Суммы в колонке «Симуляции» не входят в выручку.</p>
+    <p>Комиссия рассчитана по заявкам без отмен. Суммы в колонке «Тестовые» не входят в выручку.</p>
   </section>`;
 }

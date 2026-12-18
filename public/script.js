@@ -21,7 +21,7 @@ async function refreshData(){
   const banner=$('#demo-banner');
   banner.hidden=!(state.settings.demo || state.user?.demo);
   banner.className='demo-banner';
-  banner.textContent='Симуляция заказа · Без оплаты и выезда клинера.';
+  banner.textContent='Тестовый режим · Без оплаты и выезда клинера.';
 }
 function bindCatalog(params){
   const form=$('#filters');$('#min-rating').value=params.get('minRating')||'';

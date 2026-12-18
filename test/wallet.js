@@ -241,11 +241,16 @@ async function main() {
     assert.equal((await wallet()).balanceMinor, 90);
     const booked = (await call('GET', '/bookings/incoming', null, master)).body.find(item => item.id === accepted);
     assert.equal(booked.address, 'Тестовый адрес');
+    const report = (await call('GET','/bookings/incoming',null,admin)).body;
+    assert.equal(report.find(item=>item.id===accepted).reportFeeMinor,50010);
+    assert.equal(booked.reportFeeMinor,undefined);
     assert.equal((await call('GET', '/wallet/summary', null, admin)).body.reserved, 50010);
   });
   await check('Client cancellation returns exactly the deducted commission once', async () => {
     const results = await Promise.all([change(accepted, 'cancelled', client), change(accepted, 'cancelled', client)]);
     assert.deepEqual(results.map(response => response.status).sort(), [200, 400]);
+    const report = (await call('GET','/bookings/incoming',null,admin)).body;
+    assert.equal(report.find(item=>item.id===accepted).reportFeeMinor,0);
     const result = await wallet();
     assert.equal(result.balanceMinor, 50100);
     assert.equal(result.entries.filter(entry => entry.kind === 'commission_refund').length, 1);
