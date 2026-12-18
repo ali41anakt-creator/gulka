@@ -16,6 +16,7 @@ router.get('/commissions', wrap(async (req, res) => {
   const { rows } = await db.query(`
     WITH period AS (SELECT COALESCE($1::date, (now() AT TIME ZONE 'Asia/Almaty')::date) AS day)
     SELECT p.day::text AS day, b.id, b.is_demo AS demo, b.status, b.price,
+      b.demo_commission_waived AS waived,
       to_char(b.created_at AT TIME ZONE 'Asia/Almaty','HH24:MI') AS time,
       to_char(b.scheduled_at AT TIME ZONE 'Asia/Almaty','DD.MM.YYYY HH24:MI') AS appointment,
       coalesce(b.service_title, s.title) AS title, m.name AS provider
@@ -57,15 +58,17 @@ router.get('/analytics', wrap(async (_req, res) => {
       count(*) FILTER (WHERE b.status='completed' AND b.payment_status='paid')::int AS paid,
       coalesce(sum(b.price) FILTER (WHERE b.status='completed' AND b.payment_status='paid'),0) AS volume,
       coalesce(sum(b.price) FILTER (WHERE b.status<>'cancelled'),0) AS subtotal,
+      count(*) FILTER (WHERE b.status<>'cancelled' AND b.demo_commission_waived)::int AS "waivedCount",
+      coalesce(sum(b.price) FILTER (WHERE b.status<>'cancelled' AND b.demo_commission_waived),0) AS "waivedSubtotal",
       (SELECT count(*)::int FROM reviews r JOIN users u ON r.user_id=u.id
         WHERE u.is_demo=g.simulated AND r.created_at >= now()-interval '30 days' AND r.created_at <= now()) AS reviews
     FROM (VALUES(false),(true)) AS g(simulated)
     LEFT JOIN bookings b ON b.is_demo=g.simulated
       AND b.created_at >= now()-interval '30 days' AND b.created_at <= now()
     GROUP BY g.simulated ORDER BY g.simulated`);
-  const [clients, simulated] = rows.map(({simulated, ...group}) => ({
+  const [clients, simulated] = rows.map(({simulated, waivedSubtotal, ...group}) => ({
     ...group, volume: Number(group.volume), subtotal: Number(group.subtotal),
-    estimateMinor: commissionFor(Number(group.subtotal))
+    estimateMinor: commissionFor(Number(group.subtotal)), waivedMinor: commissionFor(Number(waivedSubtotal))
   }));
   res.json({ clients, simulated, percent: COMMISSION_PERCENT });
 }));

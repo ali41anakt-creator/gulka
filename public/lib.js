@@ -3,6 +3,16 @@ export const state = { user:null, csrf:'', categories:[], services:[], settings:
 export const $ = (selector, parent=document) => parent.querySelector(selector);
 export const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => `${Number(value || 0).toLocaleString('ru-RU')} ₸`;
+// Split a simulated estimate only. Wallet entries and real payments are independent.
+export function simulationFees({orders, cancelled, estimateMinor, waivedCount, waivedMinor}) {
+  if (!waivedCount) return '';
+  const chargedCount = orders - cancelled - waivedCount;
+  return `<div class="fee-split">
+    <div><span>Без комиссии · ${waivedCount}</span><strong>${money(waivedMinor / 100)}</strong><small>Сумма льготы</small></div>
+    <div><span>С комиссией · ${chargedCount}</span><strong>${money((estimateMinor - waivedMinor) / 100)}</strong><small>Удержано в симуляции</small></div>
+  </div>`;
+}
+
 export const minutes = value => `${Math.floor(value / 60) ? Math.floor(value / 60)+' ч' : ''}${value % 60 ? ' '+value % 60+' мин' : ''}`.trim();
 export const dateLabel = value => new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Almaty'}).format(new Date(value));
 export const dayString = (offset=0) => new Date(Date.now()+5*3600000+offset*86400000).toISOString().slice(0,10);

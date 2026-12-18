@@ -132,6 +132,19 @@ async function main(){
       assert.equal(metrics.simulated.estimateMinor,0);
       assert.equal(metrics.clients.volume,0);
       assert.equal(demo.estimateMinor,123450);
+      assert.equal(metrics.clients.waivedMinor,0);
+      await assert.rejects(db.query('UPDATE bookings SET demo_commission_waived=true WHERE id=$1',[bid]),{code:'23514'});
+      await db.query('UPDATE bookings SET demo_commission_waived=true WHERE id=ANY($1)',[inserted.rows.map(o=>o.id)]);
+      const excluded=(await call('GET','/admin/analytics',null,admin)).data.simulated;
+      assert.equal(excluded.waivedCount,0);
+      assert.equal(excluded.waivedMinor,0);
+      await db.query("UPDATE bookings SET status='completed' WHERE id=$1",[demo.id]);
+      const report=(await call('GET','/admin/analytics',null,admin)).data.simulated;
+      assert.equal(report.waivedCount,1);
+      assert.equal(report.waivedMinor,123450);
+      const daily=(await call('GET','/admin/commissions',null,admin)).data.orders;
+      assert.equal(daily.find(o=>o.id===demo.id).waived,true);
+      assert.equal(daily.find(o=>o.id===bid).waived,false);
     } finally { await db.query('DELETE FROM bookings WHERE id=ANY($1)',[inserted.rows.map(o=>o.id)]); }
   });
   await check('Overlapping interval rejected',async()=>assert.equal((await call('POST','/bookings',{...payload,scheduledAt:availability.slots[1].startsAt},client)).status,409));

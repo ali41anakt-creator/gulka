@@ -1,4 +1,4 @@
-import { $, esc, statusLabel, api, confirmAction, dateLabel, empty, formError, icon, money, toast } from './lib.js';
+import { $, esc, statusLabel, simulationFees, api, confirmAction, dateLabel, empty, formError, icon, money, toast } from './lib.js';
 
 export const walletMoney = minor => money(Number(minor) / 100);
 
@@ -56,19 +56,23 @@ function dailyGroup(orders, training, percent) {
   const rows = orders.filter(o => o.demo === training);
   if (!rows.length && training) return '';
   const valid = rows.filter(o => o.status !== 'cancelled');
+  const waived = valid.filter(o => o.waived);
   const total = valid.reduce((sum, o) => sum + o.estimateMinor, 0);
   return `<section class="commission-group">
     <h4>${training ? 'Смоделированные заказы' : 'Заказы клиентов'} · ${rows.length}</h4>
     ${rows.length ? `<div class="commission-total">
-      <span>Расчёт без отмен · ${valid.length} из ${rows.length}</span>
+      <span>${waived.length ? 'До льгот' : 'Расчёт без отмен'} · ${valid.length} из ${rows.length}</span>
       <strong>${walletMoney(total)}</strong></div>
+      ${training ? simulationFees({ orders: valid.length, cancelled: 0, estimateMinor: total,
+        waivedCount: waived.length, waivedMinor: waived.reduce((sum, o) => sum + o.estimateMinor, 0) }) : ''}
       <div class="table-wrap"><table class="manage-table commission-table">
         <thead><tr><th>Заказ</th><th>Услуга и клинер</th><th>Статус</th><th>Стоимость</th><th>${percent}%</th></tr></thead>
         <tbody>${rows.map(o => `<tr>
           <td><strong>№${o.id}</strong><p>${esc(o.time)}</p></td>
           <td>${esc(o.title || 'Уборка')}<p>${esc(o.provider || 'Не назначен')}</p><p>Уборка · ${esc(o.appointment)}</p></td>
           <td>${esc(statusLabel[o.status])}</td><td>${money(o.price)}</td>
-          <td>${o.status === 'cancelled' ? `<s>${walletMoney(o.estimateMinor)}</s><p>0 ₸</p>` : `<strong>${walletMoney(o.estimateMinor)}</strong>`}</td>
+          <td>${o.status === 'cancelled' ? `<s>${walletMoney(o.estimateMinor)}</s><p>0 ₸</p>`
+            : o.waived ? `<strong>0 ₸</strong><p>Без комиссии</p>` : `<strong>${walletMoney(o.estimateMinor)}</strong>`}</td>
         </tr>`).join('')}</tbody>
       </table></div>` : '<p>За эту дату заказов нет.</p>'}
   </section>`;

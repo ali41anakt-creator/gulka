@@ -115,6 +115,20 @@ header {border-bottom:1px solid var(--line)}
 .metric-table th,.metric-table td {padding:14px;text-align:right;border-bottom:1px solid var(--line)}
 .metric-table th:first-child {text-align:left}
 .metric-table thead {background:#e6eef9}
+.metric-table .fee-detail {padding:14px 0;text-align:left;font-weight:600}
+.metric-table .fee-detail>div:first-child {margin:0 0 10px 4px;color:var(--muted);font-size:13px}
+.fee-split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.commission-group .fee-split {margin:0 0 14px}
+.fee-split>div {display:grid;gap:4px;background:#f0f3f7;padding:16px;border-radius:10px;font-size:14px;font-weight:500}
+.fee-split>div+div {background:#e6eef9;color:#103f99}
+.fee-split strong {font-size:23px;font-variant-numeric:tabular-nums}
+.fee-split small {font-size:13px;color:var(--muted)}
+@media(max-width:540px){
+  .fee-split {gap:6px}
+  .fee-split>div {padding:10px 7px;font-size:12px;align-content:start}
+  .fee-split strong {font-size:19px}
+  .fee-split small {font-size:11px}
+}
 .metric-table tbody th {font-weight:400}
 .metric-table td {font-weight:650;font-variant-numeric:tabular-nums}
 @media(max-width:600px){
