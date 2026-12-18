@@ -9,7 +9,7 @@ export function simulationFees({orders, cancelled, estimateMinor, waivedCount, w
   const chargedCount = orders - cancelled - waivedCount;
   return `<div class="fee-split">
     <div><span>Без комиссии · ${waivedCount}</span><strong>${money(waivedMinor / 100)}</strong><small>Сумма льготы</small></div>
-    <div><span>С комиссией · ${chargedCount}</span><strong>${money((estimateMinor - waivedMinor) / 100)}</strong><small>Удержано в симуляции</small></div>
+    <div><span>С комиссией · ${chargedCount}</span><strong>${money((estimateMinor - waivedMinor) / 100)}</strong><small>Расчётная комиссия</small></div>
   </div>`;
 }
 
