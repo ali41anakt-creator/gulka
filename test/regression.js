@@ -186,6 +186,14 @@ async function main(){
   await check('Complete past confirmed booking',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'completed'},master)).status,200));
   await check('Completed booking cannot return to confirmed',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/status`,{status:'confirmed'},master)).status,400));
   await check('Review after completed booking succeeds',async()=>assert.equal((await call('POST',`/services/${serviceId}/reviews`,{rating:5,text:'Хорошая уборка'},client)).status,201));
+  await check('Only staff administrators and test accounts see the private review examples',async()=>{
+    assert.equal((await call('GET','/reviews/preview')).status,401);
+    for (const session of [master,client]) assert.equal((await call('GET','/reviews/preview',null,session)).status,403);
+    const {data}=await call('GET','/reviews/preview',null,admin);
+    assert.equal(data.catalog.length,0);
+    assert.equal(data.examples.length,4);
+    assert.equal((await call('GET','/reviews/latest')).data.length,1);
+  });
   await check('Ratings use saved reviews',async()=>assert.equal((await call('GET','/services/'+serviceId)).data.rating,5));
   await check('Master marks payment received',async()=>assert.equal((await call('PATCH',`/bookings/${bid}/payment`,{},master)).status,200));
   await check('Admin total counts paid completed bookings',async()=>assert.equal((await call('GET','/admin/stats',null,admin)).data.revenue,9000));

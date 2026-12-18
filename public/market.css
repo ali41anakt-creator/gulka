@@ -84,6 +84,20 @@ header {border-bottom:1px solid var(--line)}
 .company-directory article h3 {font-size:21px}
 .company-directory article a {color:var(--green);overflow-wrap:anywhere}
 .company-directory .btn {margin-top:28px}
+.review-preview>p {margin:8px 0 20px;color:var(--muted)}
+.review-preview>h3 {font-size:19px;margin:26px 0 14px}
+.review-profiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.review-profiles article {padding:20px 22px;background:white;border:1px solid var(--line);border-radius:15px;overflow-wrap:anywhere}
+.review-profiles h4 {color:var(--green);font-size:20px;letter-spacing:-.02em}
+.review-item {margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.review-item p {font-size:15px;line-height:1.55;margin-top:6px;color:var(--ink)}
+.review-item small {color:var(--muted);font-size:13px}
+.review-stars {font-size:18px;color:#bd6b00;white-space:nowrap;letter-spacing:1px}
+.review-stars span {color:#d4dce5}
+@media(max-width:700px){
+  .review-profiles {grid-template-columns:minmax(0,1fr)}
+  .review-profiles article {padding:16px}
+}
 .admin-overview h2 {font-size:18px;letter-spacing:-.02em;margin-bottom:14px}
 .admin-overview .stats {margin-bottom:12px}
 .admin-overview .stat {min-width:0;padding:18px 20px}
