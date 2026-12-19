@@ -5,7 +5,7 @@ import {openAuth,dashboard,bindDashboard,accountAction} from './account.js';
 
 import {toggleFavorite, favoriteCount, hasFavorite, syncFavorites, FAVORITES_KEY} from './favorites.js';
 
-import {bindEstimate, priceList, contacts} from './market.js';
+import {bindEstimate, priceList, contacts, companyResults} from './market.js';
 
 if (/^\/services\/\d+$/.test(location.pathname)) {
   history.replaceState(null,'','/' + (location.hash || '#' + location.pathname));
@@ -35,6 +35,9 @@ function bindCatalog(params){
   let timer;
   function update(){
     const values=Object.fromEntries(new FormData(form));const area=Number(values.area||40);
+    const companies=companyResults(values);
+    $('#company-results').innerHTML=companies;
+    $('#cleaner-results').hidden=false;
     if (!Number.isInteger(area) || area<20 || area>300) {
       $('#result-count').textContent='Укажите от 20 до 300 м²';
       $('#catalog-results').innerHTML='';
@@ -45,8 +48,9 @@ function bindCatalog(params){
       (!values.search||(s.title+' '+s.provider).toLocaleLowerCase('ru').includes(values.search.trim().toLocaleLowerCase('ru')))&&
       (!values.maxPrice||s.total<=Number(values.maxPrice))&&(!values.minRating||s.rating>=Number(values.minRating)));
     const sort=$('#sort').value;if(sort==='price')values.sort='price';else list.sort((a,b)=>a.id-b.id);if(sort==='rating')list.sort((a,b)=>b.rating-a.rating);
+    $('#cleaner-results').hidden=!!companies && !list.length;
     $('#result-count').textContent=`Найдено предложений: ${list.length}`;
-    $('#catalog-results').innerHTML=list.map(s=>card(s,area)).join('')||empty('Ничего не нашлось','Измените фильтры или попробуйте другой запрос.');
+    $('#catalog-results').innerHTML=list.map(s=>card(s,area)).join('')||(!companies ? empty('Ничего не нашлось','Измените фильтры или попробуйте другой запрос.') : '');
     const query=new URLSearchParams(Object.entries(values).filter(([,v])=>v));history.replaceState(null,'','#/services'+(query.size?'?'+query:''));
   }
   form.oninput=()=>{clearTimeout(timer);timer=setTimeout(update,120);};form.onchange=update;

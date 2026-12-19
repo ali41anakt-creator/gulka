@@ -1,26 +1,87 @@
 import {state, $, esc, money, icon, card, empty, simulationFees} from './lib.js';
 
-const directory = [
-  ['ClaudeLux', 'claudelux.kz', 'claudelux'],
-  ['Ocean Cleaning', 'www.ocean-cleaning.kz', 'ocean__cleeaning'],
-  ['Brilliance Cleaning', 'www.brilliancecleaning.kz', 'brilliance_cleaning_almaty'],
-  ['Cleanface', 'cleanface.kz', 'cleanface_kz']
+// Directory rates are quoted by each company, outside the CleanLink booking flow.
+export const companyCategories = [
+  {slug:'carpets', name:'Чистка ковров'},
+  {slug:'renovation', name:'Уборка после ремонта'},
+  {slug:'furniture', name:'Химчистка мебели'},
+  {slug:'facades', name:'Мойка фасадов'},
+  {slug:'floors', name:'Чистка напольных покрытий'}
 ];
+
+const directory = [
+  {name:'TUMAR CLEANING', aliases:'Тумар Тұмар Клининг кілем тазалау', offers:[
+    ['carpets', 'Чистка полушерстяных ковров', '950 ₸/м²']
+  ]},
+  {name:'ClaudeLux', site:'claudelux.kz', profile:'claudelux', offers:[
+    ['general', 'Генеральная уборка', '900 ₸/м²'],
+    ['apartment', 'Влажная уборка квартиры', '700 ₸/м²'],
+    ['office', 'Уборка офисов', '1 200 ₸/м²'],
+    ['renovation', 'Уборка после ремонта', '1 500 ₸/м²'],
+    ['windows', 'Мойка окон', 'от 3 000 ₸/створка'],
+    ['furniture', 'Химчистка мебели', 'от 2 500 ₸']
+  ]},
+  {name:'Ocean Cleaning', site:'www.ocean-cleaning.kz', profile:'ocean__cleeaning', offers:[
+    ['office', 'Уборка офисов', 'от 18 000 ₸'],
+    ['general', 'Генеральная уборка', 'от 25 000 ₸'],
+    ['renovation', 'Уборка после ремонта', 'от 30 000 ₸'],
+    ['furniture', 'Химчистка дивана', 'от 10 000 ₸'],
+    ['carpets', 'Химчистка ковров на месте', 'По запросу']
+  ]},
+  {name:'Brilliance Cleaning', site:'www.brilliancecleaning.kz', profile:'brilliance_cleaning_almaty', offers:[
+    ['apartment', 'Поддерживающая уборка', 'от 550 ₸/м²'],
+    ['general', 'Генеральная уборка', 'от 650 ₸/м²'],
+    ['renovation', 'Уборка после ремонта', 'от 1 000 ₸/м²']
+  ]},
+  {name:'Cleanface', site:'cleanface.kz', profile:'cleanface_kz', offers:[
+    ['windows', 'Мойка окон и витрин магазинов', 'от 350 ₸/м²'],
+    ['apartment', 'Уборка квартир и коттеджей', 'от 500 ₸/м²'],
+    ['office', 'Уборка офисов', 'от 500 ₸/м²'],
+    ['facades', 'Мойка фасадов', 'от 300 ₸/м²'],
+    ['floors', 'Чистка напольных покрытий', 'от 350 ₸/м²']
+  ]}
+];
+
+export function companyResults({search = '', category, city}) {
+  if (city && city !== 'Алматы') return '';
+  const normalize = text => text.toLowerCase().replaceAll('ё','е').trim();
+  const query = normalize(search);
+  const terms = query.split(/\s+/);
+  const rows = directory.map(({name, aliases = '', site, offers}) => {
+    const matches = offers.filter(([kind, title]) => {
+      if (category && category !== kind) return false;
+      const text = normalize([name, aliases, title].join(' '));
+      return terms.every(term => text.includes(term));
+    });
+    if (!matches.length) return '';
+    const rate = ([, title, price]) => `<span class="company-rate"><span>${esc(title)}</span><strong>${esc(price)}</strong></span>`;
+    const main = `<span class="company-name">${esc(name)}</span>${rate(matches[0])}`;
+    if (matches.length === 1) return `<div class="company-line">${main}</div>`;
+    return `<details ${query || category ? 'open' : ''}>
+      <summary class="company-line">${main}<span class="company-more">Ещё ${matches.length - 1} ${icon('chevron')}</span></summary>
+      <div class="company-rest">${matches.slice(1).map(rate).join('')}
+        <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${esc(name)} ${icon('arrow')}</a>
+      </div>
+    </details>`;
+  }).join('');
+  if (!rows) return '';
+  return `<section class="company-prices" aria-labelledby="company-title">
+    <h2 id="company-title">Услуги компаний</h2>
+    <p>Алматы · Цены ориентировочные. Условия и заказ согласуйте напрямую с компанией.</p>
+    ${rows}
+  </section>`;
+}
 
 export function contacts() {
   return `<section class="container company-directory">
     <h1>Клининговые компании Алматы</h1>
     <p>Условия и оплату вы согласуете напрямую с компанией. Такие заказы проходят вне CleanLink.</p>
-    ${directory.map(([name, site, profile]) => `<article>
-      <h3>${name}</h3>
-      <a href="https://www.instagram.com/${profile}/" target="_blank" rel="noopener noreferrer">@${profile}</a>
-      <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${icon('arrow')}</a>
+    ${directory.map(({name, site, profile}) => `<article>
+      <h3>${esc(name)}</h3>
+      <a href="#/services?search=${encodeURIComponent(name)}">Услуги и цены ${icon('arrow')}</a>
+      ${site ? `<div class="company-links"><a href="https://www.instagram.com/${profile}/" target="_blank" rel="noopener noreferrer">@${profile}</a>
+      <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${icon('arrow')}</a></div>` : ''}
     </article>`).join('')}
-    <article>
-      <h3>TUMAR CLEANING</h3>
-      <span>Чистка полушерстяных ковров</span>
-      <strong>950 ₸/м²</strong>
-    </article>
     <a class="btn" href="#/services">Заказать через CleanLink ${icon('arrow')}</a>
   </section>`;
 }
