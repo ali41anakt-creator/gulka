@@ -1,4 +1,4 @@
-import {state, $, esc, money, icon, card, empty, simulationFees} from './lib.js';
+import {state, $, esc, money, icon, card, serviceCover, empty, simulationFees} from './lib.js';
 
 // Directory rates are quoted by each company, outside the CleanLink booking flow.
 export const companyCategories = [
@@ -93,9 +93,11 @@ export function contacts() {
   return `<section class="container company-directory">
     <h1>Клининговые компании Алматы</h1>
     <p>Условия и оплату вы согласуете напрямую с компанией. Такие заказы проходят вне CleanLink.</p>
-    ${directory.map(({name, site, profile}) => `<article>
-      <h3>${esc(name)}</h3>
-      <a href="#/services?search=${encodeURIComponent(name)}">Услуги и цены ${icon('arrow')}</a>
+    ${directory.map(({name, site, profile, offers}) => `<article>
+      <a class="company-preview" href="#/services?search=${encodeURIComponent(name)}">
+        ${serviceCover({...formatOffer(offers[0], 40), company:true})}
+        <div><h3>${esc(name)}</h3><span>Услуги и цены ${icon('arrow')}</span></div>
+      </a>
       ${site ? `<div class="company-links"><a href="https://www.instagram.com/${profile}/" target="_blank" rel="noopener noreferrer">@${profile}</a>
       <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${icon('arrow')}</a></div>` : ''}
     </article>`).join('')}
