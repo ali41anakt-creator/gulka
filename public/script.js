@@ -1,11 +1,11 @@
 import {state,$,esc,icon,api,toast,empty,card,dialog,closeDialog} from './lib.js';
-import {header,footer,home,catalog,detail,info,how,faq,favorites} from './pages.js';
+import {header,footer,home,catalog,detail,companyDetail,info,how,faq,favorites} from './pages.js';
 import {openBooking} from './booking.js';
 import {openAuth,dashboard,bindDashboard,accountAction} from './account.js';
 
 import {toggleFavorite, favoriteCount, hasFavorite, syncFavorites, FAVORITES_KEY} from './favorites.js';
 
-import {bindEstimate, priceList, contacts, companyResults} from './market.js';
+import {bindEstimate, catalogOffers, contacts, companyCards} from './market.js';
 
 if (/^\/services\/\d+$/.test(location.pathname)) {
   history.replaceState(null,'','/' + (location.hash || '#' + location.pathname));
@@ -25,7 +25,7 @@ async function refreshData(){
 }
 function bindCatalog(params){
   const form=$('#filters');$('#min-rating').value=params.get('minRating')||'';
-  if (params.get('sort')==='price') $('#sort').value='price';
+  if (['price','rating'].includes(params.get('sort'))) $('#sort').value=params.get('sort');
   const toggle=$('#toggle-filters');
   toggle.onclick=()=>{
     const show=form.classList.toggle('expanded');
@@ -35,26 +35,21 @@ function bindCatalog(params){
   let timer;
   function update(){
     const values=Object.fromEntries(new FormData(form));const area=Number(values.area||40);
-    const companies=companyResults(values);
-    $('#company-results').innerHTML=companies;
-    $('#cleaner-results').hidden=false;
     if (!Number.isInteger(area) || area<20 || area>300) {
       $('#result-count').textContent='Укажите от 20 до 300 м²';
       $('#catalog-results').innerHTML='';
       return;
     }
-    let list=priceList(state.services,area).filter(s=>
-      (!values.category||s.category===values.category)&&(!values.city||s.city===values.city)&&
-      (!values.search||(s.title+' '+s.provider).toLocaleLowerCase('ru').includes(values.search.trim().toLocaleLowerCase('ru')))&&
-      (!values.maxPrice||s.total<=Number(values.maxPrice))&&(!values.minRating||s.rating>=Number(values.minRating)));
-    const sort=$('#sort').value;if(sort==='price')values.sort='price';else list.sort((a,b)=>a.id-b.id);if(sort==='rating')list.sort((a,b)=>b.rating-a.rating);
-    $('#cleaner-results').hidden=!!companies && !list.length;
+    const sort=$('#sort').value;
+    if(sort!=='default') values.sort=sort;
+    const list=catalogOffers(state.services,area,values,sort);
     $('#result-count').textContent=`Найдено предложений: ${list.length}`;
-    $('#catalog-results').innerHTML=list.map(s=>card(s,area)).join('')||(!companies ? empty('Ничего не нашлось','Измените фильтры или попробуйте другой запрос.') : '');
-    const query=new URLSearchParams(Object.entries(values).filter(([,v])=>v));history.replaceState(null,'','#/services'+(query.size?'?'+query:''));
+    const query=new URLSearchParams(Object.entries(values).filter(([,v])=>v));
+    $('#catalog-results').innerHTML=list.map(s=>card(s,area,query)).join('')||empty('Ничего не нашлось','Измените фильтры или попробуйте другой запрос.');
+    history.replaceState(null,'','#/services'+(query.size?'?'+query:''));
   }
   form.oninput=()=>{clearTimeout(timer);timer=setTimeout(update,120);};form.onchange=update;
-  form.onsubmit=e=>e.preventDefault();form.onreset=()=>{setTimeout(()=>{for(const el of form.elements)if(el.name)el.value=el.name==='area'?'40':'';update();},0);};$('#sort').onchange=update;update();
+  form.onsubmit=e=>e.preventDefault();form.onreset=()=>{setTimeout(()=>{for(const el of form.elements)if(el.name)el.value=el.name==='area'?'40':'';$('#sort').value='default';update();},0);};$('#sort').onchange=update;update();
 }
 async function route(){
   const ticket=++routeTicket;const [path,query='']=(location.hash.slice(1)||'/').split('?');const params=new URLSearchParams(query);
@@ -63,7 +58,12 @@ async function route(){
   try{
     let html;
     if(path==='/services'||path==='/catalog')html=catalog(params);
-    else if(/^\/services\/\d+$/.test(path))html=detail(await api('/services/'+path.split('/')[2]),params);
+    else if(/^\/services\/\d+$/.test(path)){
+      const id=Number(path.split('/')[2]);
+      const area=Number(params.get('area'));
+      const company=companyCards(Number.isInteger(area) && area>=20 && area<=300 ? area : 40).find(s=>s.id===id);
+      html=company ? companyDetail(company,params) : detail(await api('/services/'+id),params);
+    }
     else if(path==='/contacts')html=contacts();
     else if(path==='/favorites')html=favorites();
     else if(path==='/account')html=await dashboard(params.get('tab')||'orders',params.get('day'));

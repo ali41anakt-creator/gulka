@@ -73,26 +73,28 @@ function coverName({category, title, id}) {
 }
 
 export function serviceCover(service, detail = false) {
-  const base = `/assets/photos/${coverName(service)}`;
+  const base = `/assets/photos/${service.company ? service.cover : coverName(service)}`;
   const sizes = detail ? '(max-width: 800px) 95vw, 740px' : '(max-width: 600px) 94vw, 190px';
   return `<img class="service-cover" src="${base}-480.webp" srcset="${base}-480.webp 480w, ${base}-1200.webp 1200w"
     sizes="${sizes}" width="480" height="320" alt="" decoding="async"${detail ? '' : ' loading="lazy"'}>`;
 }
 
-export function card(s, area = 40) {
-  const url = `#/services/${s.id}?area=${area}`;
+export function card(s, area = 40, filters) {
+  const query = s.company && filters ? filters.toString() : 'area=' + area;
+  const url = esc(`#/services/${s.id}?${query}`);
   return `<article class="offer">
     <a href="${url}" class="offer-name">
       ${serviceCover(s)}
       <div>
-        <span>${esc(s.provider || 'Клинер')} · ${esc(s.city)}</span>
-        <h3>${esc(s.title)}</h3>
-        <p>${esc(s.desc)}</p>
+          <span>${esc(s.company ? s.serviceCount : s.provider || 'Клинер')} · ${esc(s.city)}</span>
+          <h3>${esc(s.company ? s.provider : s.title)}</h3>
+          <p>${esc(s.company ? s.title : s.desc)}</p>
+          ${s.company ? `<span class="company-open">${s.services.length > 1 ? 'Все услуги и цены' : 'Подробнее'} ${icon('arrow')}</span>` : ''}
       </div>
     </a>
     <a class="offer-price" href="${url}">
-      <strong>${money(s.total ?? s.price)}</strong>
-      <span>${area} м² · ${minutes(s.lengthMinutes ?? s.durationMinutes)}</span>
+        <strong>${s.company ? esc(s.label) : money(s.total ?? s.price)}</strong>
+        <span>${s.company ? (s.total == null ? '' : esc(s.note)) : area + ' м² · ' + minutes(s.lengthMinutes ?? s.durationMinutes)}</span>
       ${s.reviews ? `<span>${icon('star')} ${Number(s.rating).toFixed(1)} (${s.reviews})</span>` : ''}
     </a>
     ${favoriteButton(s.id)}

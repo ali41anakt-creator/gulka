@@ -11,65 +11,82 @@ export const companyCategories = [
 
 const directory = [
   {name:'TUMAR CLEANING', aliases:'Тумар Тұмар Клининг кілем тазалау', offers:[
-    ['carpets', 'Чистка полушерстяных ковров', '950 ₸/м²']
+    ['carpets','Чистка полушерстяных ковров','rug',950,'surface',false,'Стоимость зависит от площади ковра. Например, чистка ковра 2 × 3 м стоит 5 700 ₸.']
   ]},
   {name:'ClaudeLux', site:'claudelux.kz', profile:'claudelux', offers:[
-    ['general', 'Генеральная уборка', '900 ₸/м²'],
-    ['apartment', 'Влажная уборка квартиры', '700 ₸/м²'],
-    ['office', 'Уборка офисов', '1 200 ₸/м²'],
-    ['renovation', 'Уборка после ремонта', '1 500 ₸/м²'],
-    ['windows', 'Мойка окон', 'от 3 000 ₸/створка'],
-    ['furniture', 'Химчистка мебели', 'от 2 500 ₸']
+    ['general','Генеральная уборка','kitchen',900,'room',false,'Кухня, санузел и комнаты. Клинеры убирают пыль, моют полы и протирают плинтусы.'],
+    ['apartment','Влажная уборка квартиры','floor',700,'room',false,'Мытьё полов, протирка поверхностей и лёгкая уборка кухни и санузла.'],
+    ['office','Уборка офисов','workspace',1200,'room',false,'Уборка рабочих мест, переговорных, кухни и санузлов по графику.'],
+    ['renovation','Уборка после ремонта','move',1500,'room',false,'Удаление строительной пыли, следов краски и скотча перед заселением.'],
+    ['windows','Мойка окон','windows',3000,'sash',true,'Мойка стёкол, рам и подоконников. Стоимость зависит от числа створок.'],
+    ['furniture','Химчистка мебели','lounge',2500,'fixed',true,'Чистка мягкой мебели и матрасов. Цена зависит от размера и типа изделия.']
   ]},
   {name:'Ocean Cleaning', site:'www.ocean-cleaning.kz', profile:'ocean__cleeaning', offers:[
-    ['office', 'Уборка офисов', 'от 18 000 ₸'],
-    ['general', 'Генеральная уборка', 'от 25 000 ₸'],
-    ['renovation', 'Уборка после ремонта', 'от 30 000 ₸'],
-    ['furniture', 'Химчистка дивана', 'от 10 000 ₸'],
-    ['carpets', 'Химчистка ковров на месте', 'По запросу']
+    ['office','Уборка офисов','office',18000,'fixed',true,'Разовая или регулярная уборка офиса. Время работ можно согласовать с компанией.'],
+    ['general','Генеральная уборка','apartment',25000,'fixed',true,'Глубокая уборка квартир, частных домов и коттеджей с оборудованием компании.'],
+    ['renovation','Уборка после ремонта','studio',30000,'fixed',true,'Очистка поверхностей от пыли, затирки и следов ремонта перед переездом.'],
+    ['furniture','Химчистка дивана','daylight',10000,'fixed',true,'Прямые, угловые и модульные диваны. Способ чистки подбирают под обивку.'],
+    ['carpets','Химчистка ковров на месте','vacuum',null,'quote',false,'Чистка ковров на объекте. Стоимость зависит от материала и загрязнений.']
   ]},
   {name:'Brilliance Cleaning', site:'www.brilliancecleaning.kz', profile:'brilliance_cleaning_almaty', offers:[
-    ['apartment', 'Поддерживающая уборка', 'от 550 ₸/м²'],
-    ['general', 'Генеральная уборка', 'от 650 ₸/м²'],
-    ['renovation', 'Уборка после ремонта', 'от 1 000 ₸/м²']
+    ['apartment','Поддерживающая уборка','vacuum',550,'room',true,'Уборка пылесосом, мытьё полов, протирка поверхностей и чистка санузла.'],
+    ['general','Генеральная уборка','bath',650,'room',true,'Тщательная уборка кухни, чистка плитки и швов, мойка окон изнутри.'],
+    ['renovation','Уборка после ремонта','move',1000,'room',true,'Удаление пыли со стен и потолков, очистка плитки и окон от следов ремонта.']
   ]},
   {name:'Cleanface', site:'cleanface.kz', profile:'cleanface_kz', offers:[
-    ['windows', 'Мойка окон и витрин магазинов', 'от 350 ₸/м²'],
-    ['apartment', 'Уборка квартир и коттеджей', 'от 500 ₸/м²'],
-    ['office', 'Уборка офисов', 'от 500 ₸/м²'],
-    ['facades', 'Мойка фасадов', 'от 300 ₸/м²'],
-    ['floors', 'Чистка напольных покрытий', 'от 350 ₸/м²']
+    ['windows','Мойка окон и витрин магазинов','windows',350,'surface',true,'Мытьё окон и витрин магазинов и бутиков. Расчёт по площади остекления.'],
+    ['apartment','Уборка квартир и коттеджей','studio',500,'room',true,'Уборка жилых помещений. Объём работ и время выезда согласуйте с компанией.'],
+    ['office','Уборка офисов','workspace',500,'room',true,'Клининг офисных помещений с расчётом по площади. График согласуйте заранее.'],
+    ['facades','Мойка фасадов','daylight',300,'surface',true,'Мытьё фасадов зданий и коттеджей. Цена за квадратный метр фасада.'],
+    ['floors','Чистка напольных покрытий','cleaner',350,'surface',true,'Чистка напольных покрытий. Уточните материал и площадь перед заказом.']
   ]}
 ];
 
-export function companyResults({search = '', category, city}) {
-  if (city && city !== 'Алматы') return '';
-  const normalize = text => text.toLowerCase().replaceAll('ё','е').trim();
-  const query = normalize(search);
-  const terms = query.split(/\s+/);
-  const rows = directory.map(({name, aliases = '', site, offers}) => {
-    const matches = offers.filter(([kind, title]) => {
-      if (category && category !== kind) return false;
-      const text = normalize([name, aliases, title].join(' '));
-      return terms.every(term => text.includes(term));
-    });
-    if (!matches.length) return '';
-    const rate = ([, title, price]) => `<span class="company-rate"><span>${esc(title)}</span><strong>${esc(price)}</strong></span>`;
-    const main = `<span class="company-name">${esc(name)}</span>${rate(matches[0])}`;
-    if (matches.length === 1) return `<div class="company-line">${main}</div>`;
-    return `<details ${query || category ? 'open' : ''}>
-      <summary class="company-line">${main}<span class="company-more">Ещё ${matches.length - 1} ${icon('chevron')}</span></summary>
-      <div class="company-rest">${matches.slice(1).map(rate).join('')}
-        <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${esc(name)} ${icon('arrow')}</a>
-      </div>
-    </details>`;
-  }).join('');
-  if (!rows) return '';
-  return `<section class="company-prices" aria-labelledby="company-title">
-    <h2 id="company-title">Услуги компаний</h2>
-    <p>Алматы · Цены ориентировочные. Условия и заказ согласуйте напрямую с компанией.</p>
-    ${rows}
-  </section>`;
+// Keep browser favorites distinct from the database's positive SERIAL keys.
+const companyIds = {'TUMAR CLEANING':1, 'ClaudeLux':2, 'Ocean Cleaning':3, 'Brilliance Cleaning':4, Cleanface:5};
+const normalize = text => text.toLowerCase().replaceAll('ё','е').trim();
+
+function formatOffer([category, title, cover, rate, unit, from, description], area) {
+  const prefix = from ? 'от ' : '';
+  const total = unit === 'room' ? rate * area : rate;
+  const suffix = unit === 'surface' ? '/м²' : '';
+  const label = rate == null ? 'По запросу' : prefix + money(total) + suffix;
+  const note = {room:area + ' м²', surface:'За 1 м²', sash:'За створку', fixed:'Цена компании', quote:'По запросу'}[unit];
+  const desc = unit === 'room' ? (from ? 'От ' : '') + money(rate) + '/м². ' + description : description;
+  return {category, title, cover, desc, total, label, note};
+}
+
+function matchesFilters(s, filters, terms) {
+  const text = normalize([s.title, s.provider, s.aliases].join(' '));
+  return (!filters.category || s.category === filters.category) && (!filters.city || s.city === filters.city)
+    && terms.every(term => text.includes(term))
+    && (!filters.maxPrice || (s.total != null && s.total <= Number(filters.maxPrice)))
+    && (!filters.minRating || s.rating >= Number(filters.minRating));
+}
+
+export function companyCards(area = 40, filters = {}, sort = 'default') {
+  const terms = normalize(filters.search || '').split(/\s+/);
+  return directory.flatMap(({name, site, aliases, offers}) => {
+    const company = {id:2 ** 31 + companyIds[name], company:true, provider:name, site, aliases, city:'Алматы', rating:0};
+    const services = offers.map(offer => formatOffer(offer, area));
+    const matches = services.filter(s => matchesFilters({...company, ...s}, filters, terms));
+    if (!matches.length) return [];
+    if (sort === 'price') matches.sort((a,b) => (a.total ?? Infinity) - (b.total ?? Infinity));
+    const featured = matches[0];
+    const count = services.length;
+    const serviceCount = count === 1 ? '1 услуга' : count + (count < 5 ? ' услуги' : ' услуг');
+    return [{...company, ...featured, services, serviceCount}];
+  });
+}
+
+export function catalogOffers(services, area, filters, sort) {
+  const terms = normalize(filters.search || '').split(/\s+/);
+  const cleaners = priceList(services, area).filter(s => matchesFilters(s, filters, terms)).sort((a,b)=>a.id-b.id);
+  const companies = companyCards(area, filters, sort);
+  const list = [...companies, ...cleaners];
+  if (sort === 'price') list.sort((a,b) => (a.total ?? Infinity) - (b.total ?? Infinity));
+  if (sort === 'rating') list.sort((a,b) => b.rating - a.rating);
+  return list;
 }
 
 export function contacts() {
