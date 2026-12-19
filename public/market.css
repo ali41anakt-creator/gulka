@@ -52,7 +52,6 @@ header {border-bottom:1px solid var(--line)}
 .offer .service-cover {aspect-ratio:4/3}
 .detail-cover {position:relative;margin:0;min-width:0}
 .detail-cover img {height:clamp(230px,26vw,360px);object-position:50% 60%}
-.detail-cover figcaption {position:absolute;bottom:10px;right:10px;padding:4px 8px;background:#122344bb;color:white;font-size:11px;border-radius:6px}
 @media(min-width:801px){
   .detail-layout {grid-template-columns:minmax(0,1fr) clamp(270px,30vw,340px);row-gap:24px}
   .detail-layout .booking-aside {grid-column:2;grid-row:1/3}

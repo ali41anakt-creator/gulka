@@ -90,7 +90,7 @@ export function intro() {
   return `<div class="container">
     <section class="estimate">
       <div class="opening">
-        <img class="welcome-photo" src="/assets/welcome-600.webp" srcset="/assets/welcome-600.webp 600w, /assets/welcome-1200.webp 1200w" sizes="(max-width:760px) 92vw, 550px" width="600" height="200" fetchpriority="high" alt="">
+        <img class="welcome-photo" src="/assets/photos/welcome-600.webp" srcset="/assets/photos/welcome-600.webp 600w, /assets/photos/welcome-1200.webp 1200w" sizes="(max-width:760px) 92vw, 550px" width="600" height="200" fetchpriority="high" alt="">
         <p class="locality">${icon('pin')} ${esc([...new Set(state.services.map(s=>s.city))].join(', ') || 'Алматы')}</p>
         <h1>Сколько стоит<br>ваша <em>уборка?</em></h1>
         <p>Сравните предложения независимых клинеров и выберите свободное время. Оплата исполнителю после уборки.</p>

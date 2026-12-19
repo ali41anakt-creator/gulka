@@ -60,21 +60,22 @@ export function confirmAction(title,message,onConfirm,{danger=false}={}) {
 export function formError(form,error){const el=$('.form-error',form);if(el)el.textContent=error.message;else toast(error.message,true);}
 // Pick from local assets only. The same offer keeps its photo across filters and pages.
 function coverName({category, title, id}) {
-  if (category === 'windows' || /окн|витрин/i.test(title)) return 'windows';
-  if (category === 'office' || /офис|переговорн/i.test(title)) return 'office';
-  if (/заселени|переезд|ремонт/i.test(title)) return 'move';
+  if (category === 'windows' || /окн|витрин/i.test(title)) return id % 2 ? 'windows' : 'daylight';
+  if (category === 'office' || /офис|переговорн/i.test(title)) return id % 5 ? 'workspace' : 'office';
+  if (/ремонт/i.test(title)) return 'move';
+  if (/заселени|переезд/i.test(title)) return ['apartment', 'studio', 'move'][id % 3];
   if (/влажн/i.test(title)) return 'floor';
   if (/кухн/i.test(title)) return 'kitchen';
   if (/vip/i.test(title)) return 'lounge';
-  if (/студи/i.test(title)) return id % 3 === 1 ? 'floor' : 'studio';
-  if (category === 'general') return ['kitchen', 'bath', 'dust'][id % 3];
-  return ['studio', 'floor', 'lounge', 'dust'][id % 4];
+  if (/студи/i.test(title)) return id % 3 === 1 ? 'apartment' : 'studio';
+  if (category === 'general') return ['kitchen', 'cleaner', 'bath', 'floor', 'rug'][id % 5];
+  return ['cleaner', 'studio', 'rug', 'vacuum'][id % 4];
 }
 
 export function serviceCover(service, detail = false) {
-  const base = `/assets/covers/${coverName(service)}`;
+  const base = `/assets/photos/${coverName(service)}`;
   const sizes = detail ? '(max-width: 800px) 95vw, 740px' : '(max-width: 600px) 94vw, 190px';
-  return `<img class="service-cover" src="${base}.webp" srcset="${base}.webp 480w, ${base}-large.webp 1200w"
+  return `<img class="service-cover" src="${base}-480.webp" srcset="${base}-480.webp 480w, ${base}-1200.webp 1200w"
     sizes="${sizes}" width="480" height="320" alt="" decoding="async"${detail ? '' : ' loading="lazy"'}>`;
 }
 
