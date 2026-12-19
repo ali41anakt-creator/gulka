@@ -16,6 +16,11 @@ export function contacts() {
       <a href="https://www.instagram.com/${profile}/" target="_blank" rel="noopener noreferrer">@${profile}</a>
       <a href="https://${site}/" target="_blank" rel="noopener noreferrer">Сайт ${icon('arrow')}</a>
     </article>`).join('')}
+    <article>
+      <h3>TUMAR CLEANING</h3>
+      <span>Чистка полушерстяных ковров</span>
+      <strong>950 ₸/м²</strong>
+    </article>
     <a class="btn" href="#/services">Заказать через CleanLink ${icon('arrow')}</a>
   </section>`;
 }
