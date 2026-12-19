@@ -71,11 +71,17 @@ function coverName({category, title, id}) {
   return ['studio', 'floor', 'lounge', 'dust'][id % 4];
 }
 
+// Own flat illustrations drawn by scripts/make-covers.js.
+const coverAlt = {
+  windows: 'Иллюстрация: мойка окон', office: 'Иллюстрация: уборка офиса', move: 'Иллюстрация: уборка после ремонта',
+  floor: 'Иллюстрация: влажная уборка пола', kitchen: 'Иллюстрация: уборка кухни', lounge: 'Иллюстрация: VIP-уборка',
+  studio: 'Иллюстрация: уборка квартиры-студии', bath: 'Иллюстрация: уборка санузла', dust: 'Иллюстрация: уборка пыли',
+};
+
 export function serviceCover(service, detail = false) {
-  const base = `/assets/covers/${coverName(service)}`;
-  const sizes = detail ? '(max-width: 800px) 95vw, 740px' : '(max-width: 600px) 94vw, 190px';
-  return `<img class="service-cover" src="${base}.webp" srcset="${base}.webp 480w, ${base}-large.webp 1200w"
-    sizes="${sizes}" width="480" height="320" alt="" decoding="async"${detail ? '' : ' loading="lazy"'}>`;
+  const name = coverName(service);
+  return `<img class="service-cover" src="/assets/covers/${name}.svg" width="480" height="320"
+    alt="${coverAlt[name]}" decoding="async"${detail ? '' : ' loading="lazy"'}>`;
 }
 
 export function card(s, area = 40) {

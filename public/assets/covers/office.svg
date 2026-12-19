@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
+<rect width="480" height="320" fill="#f4f8ff"/>
+<circle cx="400" cy="70" r="120" fill="#e0eeff"/>
+<rect x="0" y="262" width="480" height="58" fill="#e0eeff"/>
+<rect x="0" y="262" width="480" height="4" fill="#c9dcf5"/>
+
+<rect x="90" y="190" width="300" height="14" rx="4" fill="#142b4b"/>
+<path d="M110 204v58M370 204v58" stroke="#142b4b" stroke-width="8"/>
+<rect x="160" y="90" width="150" height="92" rx="8" fill="#142b4b"/>
+<rect x="170" y="100" width="130" height="70" rx="4" fill="#b9eaff"/>
+<path d="M190 150l25-25 20 18 25-28 20 20" fill="none" stroke="#2875ee" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M225 182h20v8h-20Z" fill="#142b4b"/>
+<rect x="320" y="150" width="36" height="40" rx="6" fill="#f7df72" stroke="#142b4b" stroke-width="4"/>
+<rect x="400" y="150" width="50" height="66" rx="14" fill="#2875ee"/><path d="M425 216v46M405 262h40" stroke="#142b4b" stroke-width="6"/>
+<path d="M110 104 L114.48 115.52 L126 120 L114.48 124.48 L110 136 L105.52 124.48 L94 120 L105.52 115.52Z" fill="#b9eaff"/><path d="M370 80 L372.8 87.2 L380 90 L372.8 92.8 L370 100 L367.2 92.8 L360 90 L367.2 87.2Z" fill="#2875ee"/>
+<g transform="translate(20 20)"><rect width="34" height="34" rx="11" fill="#2875ee"/><path d="M9 18 17 10l8 8v8H9Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g>
+</svg>

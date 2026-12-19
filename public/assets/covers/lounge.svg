@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
+<rect width="480" height="320" fill="#f4f8ff"/>
+<circle cx="400" cy="70" r="120" fill="#e0eeff"/>
+<rect x="0" y="262" width="480" height="58" fill="#e0eeff"/>
+<rect x="0" y="262" width="480" height="4" fill="#c9dcf5"/>
+
+<rect x="130" y="120" width="170" height="90" rx="30" fill="#2875ee"/>
+<rect x="110" y="170" width="210" height="70" rx="24" fill="#144ab7"/>
+<rect x="95" y="160" width="40" height="80" rx="18" fill="#2875ee"/>
+<rect x="295" y="160" width="40" height="80" rx="18" fill="#2875ee"/>
+<rect x="135" y="240" width="10" height="22" fill="#142b4b"/><rect x="285" y="240" width="10" height="22" fill="#142b4b"/>
+<rect x="370" y="210" width="56" height="52" rx="8" fill="#142b4b"/>
+<path d="M398 210c-30-40-30-80 0-110 30 30 30 70 0 110Z" fill="#3b9c6b"/>
+<path d="M398 210c-50-20-60-50-50-80 30 10 50 40 50 80Z" fill="#2f8a5c"/>
+<g transform="translate(200 60)"><circle r="30" fill="#f7df72"/><text y="8" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="22" fill="#142b4b">VIP</text></g>
+<path d="M80 96 L83.92 106.08 L94 110 L83.92 113.92 L80 124 L76.08 113.92 L66 110 L76.08 106.08Z" fill="#b9eaff"/><path d="M440 50 L442.8 57.2 L450 60 L442.8 62.8 L440 70 L437.2 62.8 L430 60 L437.2 57.2Z" fill="#ffffff"/>
+<g transform="translate(20 20)"><rect width="34" height="34" rx="11" fill="#2875ee"/><path d="M9 18 17 10l8 8v8H9Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g>
+</svg>

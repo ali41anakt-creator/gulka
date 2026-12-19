@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" width="600" height="200">
+<rect width="600" height="200" fill="#e0eeff"/>
+<circle cx="520" cy="40" r="110" fill="#b9eaff"/>
+<rect x="0" y="160" width="600" height="40" fill="#c9dcf5"/>
+<rect x="40" y="40" width="110" height="90" rx="6" fill="#ffffff" stroke="#142b4b" stroke-width="5"/><path d="M95 40v90M40 85h110" stroke="#142b4b" stroke-width="5"/>
+<rect x="190" y="105" width="190" height="55" rx="18" fill="#2875ee"/><rect x="206" y="84" width="158" height="42" rx="14" fill="#144ab7"/>
+<rect x="230" y="92" width="40" height="28" rx="8" fill="#f7df72"/>
+<path d="M470 40 L420 158" stroke="#142b4b" stroke-width="6" stroke-linecap="round"/><path d="M392 152h66l6 12h-78Z" fill="#f7df72" stroke="#142b4b" stroke-width="3"/>
+<path d="M520 120h50l-6 40h-38Z" fill="#ffffff" stroke="#142b4b" stroke-width="4" stroke-linejoin="round"/>
+<path d="M300 34 L304.48 45.519999999999996 L316 50 L304.48 54.480000000000004 L300 66 L295.52 54.480000000000004 L284 50 L295.52 45.519999999999996Z" fill="#ffffff"/><path d="M170 50 L172.8 57.2 L180 60 L172.8 62.8 L170 70 L167.2 62.8 L160 60 L167.2 57.2Z" fill="#2875ee"/><path d="M560 90 L562.8 97.2 L570 100 L562.8 102.8 L560 110 L557.2 102.8 L550 100 L557.2 97.2Z" fill="#ffffff"/>
+</svg>
